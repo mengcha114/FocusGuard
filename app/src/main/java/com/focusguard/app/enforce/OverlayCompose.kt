@@ -41,7 +41,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
  * 悬浮窗里一挂载就抛 `ILlegalStateException: ViewTreeLifecycleOwner not found`。
  * AppBlockOverlay 能跑通，是因为它的 ComposeView 本身就是窗口根。
  */
-fun attachOverlayOwners(root: android.view.View): OverlayComposeOwner {
+internal fun attachOverlayOwners(root: android.view.View): OverlayComposeOwner {
     val owner = OverlayComposeOwner().apply { start() }
     root.setViewTreeLifecycleOwner(owner)
     root.setViewTreeSavedStateRegistryOwner(owner)
