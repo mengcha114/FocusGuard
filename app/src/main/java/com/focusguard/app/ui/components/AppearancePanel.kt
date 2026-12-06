@@ -361,19 +361,14 @@ fun AppearancePanel() {
             suffix = "%",
             onPreview = { v -> preview { it.copy(cardBorder = v) } }
         ) { v -> set { it.copy(cardBorder = v) } }
-        Label("圆角")
-        FxOptionRow(
-            options = listOf(Appearance.CORNER_SMALL, Appearance.CORNER_MEDIUM, Appearance.CORNER_LARGE),
-            selected = a.corner,
-            label = {
-                when (it) {
-                    Appearance.CORNER_SMALL -> "小"
-                    Appearance.CORNER_LARGE -> "大"
-                    else -> "中"
-                }
-            },
-            onSelect = { v -> set { it.copy(corner = v) } }
-        )
+        // 圆角改为滑动可调：三档（小/中/大）最大只到 26dp，用户觉得不够圆
+        SliderRow(
+            title = "圆角",
+            value = a.cornerDp,
+            range = 6f..40f,
+            suffix = "dp",
+            onPreview = { v -> preview { it.copy(cornerDp = v) } }
+        ) { v -> set { it.copy(cornerDp = v) } }
 
         // ── 文字 ──
         SectionTitle(Icons.Default.TextFields, "文字")

@@ -58,8 +58,10 @@ data class Appearance(
     val cardStyle: Int = CARD_GLASS,
     /** 卡片不透明度（40–100，玻璃风格下生效）。 */
     val cardOpacity: Int = 78,
-    /** 圆角档位：小 / 中 / 大。 */
+    /** 旧版圆角档位（保留用于迁移，新设置请用 [cornerDp]）。 */
     val corner: Int = CORNER_MEDIUM,
+    /** 卡片圆角（dp，6–40）。滑动可调，默认 18。 */
+    val cornerDp: Int = 18,
     /** 全局字号缩放（85–125 %）。 */
     val fontScale: Int = 100,
     /** 锁机页倒计时字体：衬线 / 无衬线 / 等宽。 */
@@ -164,6 +166,14 @@ data class Appearance(
                 cardStyle = p.getInt("card_style", d.cardStyle),
                 cardOpacity = p.getInt("card_opacity", d.cardOpacity),
                 corner = p.getInt("corner", d.corner),
+                cornerDp = p.getInt(
+                    "corner_dp",
+                    when (p.getInt("corner", d.corner)) {
+                        CORNER_SMALL -> 10
+                        CORNER_LARGE -> 26
+                        else -> 18
+                    }
+                ).coerceIn(6, 40),
                 fontScale = p.getInt("font_scale", d.fontScale),
                 // 迁移旧开关：lock_font_serif → lockFont
                 lockFont = p.getInt(
@@ -201,6 +211,7 @@ data class Appearance(
                 .putInt("card_style", a.cardStyle)
                 .putInt("card_opacity", a.cardOpacity)
                 .putInt("corner", a.corner)
+                .putInt("corner_dp", a.cornerDp)
                 .putInt("font_scale", a.fontScale)
                 .putInt("lock_font", a.lockFont)
                 .putBoolean("show_motto", a.showMotto)
@@ -210,12 +221,8 @@ data class Appearance(
         }
     }
 
-    /** 卡片圆角（dp）。 */
-    val cardCorner: Int get() = when (corner) {
-        CORNER_SMALL -> 10
-        CORNER_LARGE -> 26
-        else -> 18
-    }
+    /** 卡片圆角（dp）：直接用滑动值，旧档位仅作迁移来源。 */
+    val cardCorner: Int get() = cornerDp.coerceIn(6, 40)
 }
 
 /** 全局外观状态：任何页面读取 [value] 都会在设置修改后自动重组。 */
