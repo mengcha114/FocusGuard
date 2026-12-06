@@ -108,6 +108,14 @@ object LockOverlayManager {
         Log.d(TAG, "草稿纸窗口已移除")
     }
 
+    /**
+     * 锁机页卡片圆角：跟随「外观 → 卡片 → 圆角」的滑动值（6–40dp）。
+     * 之前这里写死 12/20dp，用户在设置里调圆角对锁机页完全无效。
+     */
+    private fun cardRadiusPx(context: Context): Float =
+        com.focusguard.app.ui.theme.AppearanceState.get(context).cardCorner *
+            context.resources.displayMetrics.density
+
     private fun scratchWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -1071,7 +1079,7 @@ object LockOverlayManager {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(context, 20).toFloat()
+                cornerRadius = cardRadiusPx(context)
                 setColor(android.graphics.Color.parseColor(tint(p.card, 0xD9)))
                 setStroke(dp(context, 1), android.graphics.Color.parseColor(tint(p.line, 0xE6)))
             }
@@ -1207,7 +1215,7 @@ object LockOverlayManager {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(context, 12).toFloat()
+                cornerRadius = cardRadiusPx(context)
                 setColor(android.graphics.Color.parseColor(tint(p.card, 0xA6)))
                 setStroke(dp(context, 1), android.graphics.Color.parseColor(tint(p.line, 0xB3)))
             }
