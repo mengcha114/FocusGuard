@@ -1,6 +1,12 @@
 package com.focusguard.app.enforce
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -32,7 +38,45 @@ fun overlayComposeView(context: Context, content: @Composable () -> Unit): Compo
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
         setViewTreeViewModelStoreOwner(owner)
+        // 记住宿主，销毁时要把 Lifecycle 置 DESTROYED 并清 ViewModelStore，
+        // 否则悬浮窗反复开关会累积泄漏
+        tag = owner
         setContent(content)
+    }
+}
+
+/**
+ * 销毁悬浮窗里的 Compose 宿主。
+ *
+ * 只 removeView 不够：Lifecycle 还停在 RESUMED、ViewModelStore 里也还挂着东西。
+ * 每次关闭/旋转重建都必须调用一次。
+ */
+fun destroyOverlayCompose(view: ComposeView) {
+    runCatching {
+        (view.tag as? OverlayComposeOwner)?.destroy()
+    }
+}
+
+/**
+ * 悬浮窗锁机页顶部的模式徽章（无障碍守护 / 普通模式守护）。
+ * 文案与 View 版的 guardModeLabel() 保持一致。
+ */
+@Composable
+fun LockModeBadge(text: String) {
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.layout.Box(
+        modifier = androidx.compose.ui.Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.40f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        androidx.compose.material3.Text(
+            text = text,
+            fontSize = 12.sp,
+            color = accent
+        )
     }
 }
 
@@ -47,5 +91,10 @@ private class OverlayComposeOwner : LifecycleOwner, SavedStateRegistryOwner, Vie
     fun start() {
         savedStateController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+    }
+
+    fun destroy() {
+        runCatching { lifecycleRegistry.currentState = Lifecycle.State.DESTROYED }
+        runCatching { viewModelStore.clear() }
     }
 }

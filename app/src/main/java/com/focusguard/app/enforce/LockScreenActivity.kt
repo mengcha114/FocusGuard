@@ -976,7 +976,7 @@ private fun FriendUnlockOnlyScreen(
 }
 
 @Composable
-private fun LockScreenContent(
+internal fun LockScreenContent(
     lockState: LockState,
     onStartChallenge: (Int) -> Unit,
     onUnlocked: () -> Unit
