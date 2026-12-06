@@ -1,5 +1,9 @@
 package com.focusguard.app.enforce
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -300,6 +304,11 @@ object LockOverlayManager {
     private var lastChallengeCallback: (() -> Unit)? = null
     private var lastPauseCallback: (() -> Unit)? = null
     private var lastContext: Context? = null
+
+    /** Compose 锁机页：是否首帧已绘制 / 是否已判定不可用（不可用则永久回退 View 版）。 */
+    @Volatile private var composeFirstFrame = false
+    @Volatile private var composeLockDisabled = false
+    private var lockComposeView: androidx.compose.ui.platform.ComposeView? = null
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private var clockRunnable: Runnable? = null
@@ -988,11 +997,80 @@ object LockOverlayManager {
     ): View {
         val landscape = context.resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // 优先用 Compose 版锁机界面（与 Activity 页同一套）；异常或首帧超时回退 View 版。
+        // 回退是长期保留的：View 版仍在，最坏情况等于现在。
+        if (!composeLockDisabled) {
+            buildComposeLockContent(context, lockState, onStartChallenge)?.let { return it }
+        }
         return if (landscape) {
             buildLandscapeContent(context, lockState, onStartChallenge, onRequestPause)
         } else {
             buildPortraitContent(context, lockState, onStartChallenge, onRequestPause)
         }
+    }
+
+    /**
+     * Compose 版锁机页。
+     *
+     * 复用 Activity 用的 [LockScreenContent]，外观完全一致。
+     * 悬浮窗没有 Activity，所以用 [overlayComposeView] 挂三件套 owner。
+     * insets 在悬浮窗里为 0，顶部自己补 48dp，避免贴到状态栏。
+     * 1.8 秒内没画出首帧就判定失败 → 永久回退 View 版并重挂窗口。
+     */
+    private fun buildComposeLockContent(
+        context: Context,
+        lockState: LockState,
+        onStartChallenge: () -> Unit
+    ): View? = try {
+        composeFirstFrame = false
+        val view = overlayComposeView(context) {
+            com.focusguard.app.ui.theme.FocusGuardTheme(
+                themeMode = com.focusguard.app.ui.theme.ThemeState.mode,
+                accentOverride = com.focusguard.app.ui.theme.ThemeState.accent
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { composeFirstFrame = true }
+                ) {
+                    LockScreenContent(
+                        lockState = lockState,
+                        onStartChallenge = { _ -> onStartChallenge() },
+                        onUnlocked = { }
+                    )
+                }
+            }
+        }
+        lockComposeView = view
+        view.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+        view.postDelayed({
+            if (!composeFirstFrame) {
+                Log.w(TAG, "Compose 锁机页 1.8s 未绘制，永久回退 View 版")
+                composeLockDisabled = true
+                val ctx = lastContext
+                val st = currentLockState
+                if (ctx != null && st != null) {
+                    runCatching { hideNow() }
+                    runCatching {
+                        show(
+                            context = ctx,
+                            lockState = st,
+                            force = true,
+                            onStartChallenge = lastChallengeCallback ?: {},
+                            onRequestPause = lastPauseCallback
+                        )
+                    }
+                }
+            }
+        }, 1_800L)
+        view
+    } catch (e: Throwable) {
+        Log.w(TAG, "Compose 锁机页构建失败，回退 View 版：${e.javaClass.simpleName}: ${e.message}")
+        composeLockDisabled = true
+        null
     }
 
     /** 竖屏锁机主页。 */
@@ -1734,6 +1812,10 @@ object LockOverlayManager {
             uiHandler.removeCallbacks(overlayWatchdog)
         removeScratchWindow()
         openScratchpadFn = null
+        // Compose 宿主必须显式销毁：只 removeView 会让 Lifecycle 停在 RESUMED、
+        // ViewModelStore 继续持有对象
+        lockComposeView?.let { runCatching { destroyOverlayCompose(it) } }
+        lockComposeView = null
         runCatching {
             com.focusguard.app.access.GuardAccessibilityService.instance?.syncForeignPatches(false)
         }
