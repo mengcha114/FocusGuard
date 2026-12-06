@@ -177,6 +177,16 @@ class FocusGuardApp : Application() {
         runCatching { createNotificationChannel() }
         // 全局崩溃留痕：闪退后下次启动能在「检测日志」里看到堆栈
         runCatching { com.focusguard.app.util.CrashRecorder.install(this) }
+        // Compose 锁机页熔断：上次若在首帧前崩溃（进程级），本次起永久改用 View 版
+        runCatching {
+            val p = getSharedPreferences("lock_overlay_compose", MODE_PRIVATE)
+            if (p.getBoolean("attempting", false)) {
+                p.edit()
+                    .putBoolean("attempting", false)
+                    .putBoolean("crashed_before_first_frame", true)
+                    .apply()
+            }
+        }
         // 防破解默认值迁移：老用户已开过防破解的，补上「锁机期间挂起 Shizuku」
         runCatching { com.focusguard.app.enhance.LockPolicies.migrateShizukuLock(this) }
         // 主线程卡顿探针：ANR 不会产生崩溃日志，靠它留下证据

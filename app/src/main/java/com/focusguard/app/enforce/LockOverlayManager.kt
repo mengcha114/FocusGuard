@@ -309,6 +309,11 @@ object LockOverlayManager {
     @Volatile private var composeFirstFrame = false
     @Volatile private var composeLockDisabled = false
     private var lockComposeView: androidx.compose.ui.platform.ComposeView? = null
+    private var overlayComposeOwner: OverlayComposeOwner? = null
+
+    /** Compose 锁机页的熔断记录：上次尝试是否崩在首帧之前。 */
+    private fun composePrefs(context: Context) =
+        context.getSharedPreferences("lock_overlay_compose", Context.MODE_PRIVATE)
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private var clockRunnable: Runnable? = null
@@ -718,6 +723,9 @@ object LockOverlayManager {
             hideSystemBars(root)
 
             windowManager = wm
+            // Compose 在 onAttachedToWindow 里是从**窗口根**找 ViewTreeLifecycleOwner 的，
+            // 不挂在这里会抛 ViewTreeLifecycleOwner not found（v3.12.79 真机崩溃）
+            runCatching { overlayComposeOwner = attachOverlayOwners(root) }
             overlayRoot = root
             currentLockState = lockState
             isShowing = true
@@ -999,6 +1007,14 @@ object LockOverlayManager {
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // 优先用 Compose 版锁机界面（与 Activity 页同一套）；异常或首帧超时回退 View 版。
         // 回退是长期保留的：View 版仍在，最坏情况等于现在。
+        // 熔断：上一次启用 Compose 锁机页时崩在首帧之前 → 本次起永久回退 View 版，
+        // 避免用户每次锁机都闪退（崩溃是进程级的，try/catch 兜不住）
+        if (!composeLockDisabled &&
+            composePrefs(context).getBoolean("crashed_before_first_frame", false)
+        ) {
+            Log.w(TAG, "检测到上次 Compose 锁机页崩溃，永久回退 View 版")
+            composeLockDisabled = true
+        }
         if (!composeLockDisabled) {
             buildComposeLockContent(context, lockState, onStartChallenge)?.let { return it }
         }
@@ -1023,6 +1039,12 @@ object LockOverlayManager {
         onStartChallenge: () -> Unit
     ): View? = try {
         composeFirstFrame = false
+        // 先记"正在尝试"：若进程在首帧前崩溃，下次启动据此熔断
+        runCatching {
+            composePrefs(context).edit()
+                .putBoolean("attempting", true)
+                .apply()
+        }
         val view = overlayComposeView(context) {
             com.focusguard.app.ui.theme.FocusGuardTheme(
                 themeMode = com.focusguard.app.ui.theme.ThemeState.mode,
@@ -1031,7 +1053,16 @@ object LockOverlayManager {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .onGloballyPositioned { composeFirstFrame = true }
+                        .onGloballyPositioned {
+                            composeFirstFrame = true
+                            // 画出来了 = 这条路可用，清掉熔断标记
+                            runCatching {
+                                composePrefs(context).edit()
+                                    .putBoolean("attempting", false)
+                                    .putBoolean("crashed_before_first_frame", false)
+                                    .apply()
+                            }
+                        }
                 ) {
                     LockScreenContent(
                         lockState = lockState,

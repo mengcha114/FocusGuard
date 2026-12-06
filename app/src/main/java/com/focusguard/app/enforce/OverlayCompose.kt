@@ -32,6 +32,23 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
  * 不必再维护一份原生 View 实现 —— 之前两份实现分叉，正是
  * 「悬浮窗里草稿纸不能用/和答题页不一样」的根源。
  */
+/**
+ * 把三件套 owner 挂到**窗口根 View** 上。
+ *
+ * 关键：Compose 在 `AbstractComposeView.onAttachedToWindow` 里会去
+ * **窗口根视图**（windowRootView）找 ViewTreeLifecycleOwner，而不是从
+ * ComposeView 自己往上找。我们之前只挂在 ComposeView 上，所以
+ * 悬浮窗里一挂载就抛 `ILlegalStateException: ViewTreeLifecycleOwner not found`。
+ * AppBlockOverlay 能跑通，是因为它的 ComposeView 本身就是窗口根。
+ */
+fun attachOverlayOwners(root: android.view.View): OverlayComposeOwner {
+    val owner = OverlayComposeOwner().apply { start() }
+    root.setViewTreeLifecycleOwner(owner)
+    root.setViewTreeSavedStateRegistryOwner(owner)
+    root.setViewTreeViewModelStoreOwner(owner)
+    return owner
+}
+
 fun overlayComposeView(context: Context, content: @Composable () -> Unit): ComposeView {
     val owner = OverlayComposeOwner().apply { start() }
     return ComposeView(context).apply {
@@ -80,7 +97,7 @@ fun LockModeBadge(text: String) {
     }
 }
 
-private class OverlayComposeOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+internal class OverlayComposeOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
 
