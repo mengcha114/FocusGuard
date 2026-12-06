@@ -431,7 +431,7 @@ fun LogItem(
     }
 
     val glassOn = com.focusguard.app.ui.theme.isGlassActive()
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardShape = com.focusguard.app.ui.theme.appCardShape()
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -518,7 +518,7 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
     val doneCount = items.size - pending.size
 
     val glassOn = com.focusguard.app.ui.theme.isGlassActive()
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardShape = com.focusguard.app.ui.theme.appCardShape()
     val memoInteraction = androidx.compose.foundation.interaction.MutableInteractionSource()
     Card(
         modifier = Modifier

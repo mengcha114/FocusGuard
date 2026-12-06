@@ -530,7 +530,7 @@ private fun GradientChip(style: Int, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val light = scheme.background.luminance() > 0.5f
     val colors = Appearance.gradientPreset(style, light)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = com.focusguard.app.ui.theme.appCardShape()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(64.dp)
@@ -660,7 +660,7 @@ private fun LiquidParamPreview(a: Appearance) {
     val scheme = MaterialTheme.colorScheme
     val isLight = scheme.background.luminance() > 0.5f
     val t = com.focusguard.app.ui.theme.liquidTuning(a, isLight)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = com.focusguard.app.ui.theme.appCardShape()
     val capsuleShape = RoundedCornerShape(percent = 50)
     val cardBase = if (isLight) Color.White else scheme.surface
     val barBase = if (isLight) Color(0xFFFAFAFA) else Color(0xFF141821)

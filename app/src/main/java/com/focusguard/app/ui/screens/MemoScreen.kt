@@ -1509,7 +1509,7 @@ private fun ColorSwatch(
     auto: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = com.focusguard.app.ui.theme.appCardShape()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -1736,7 +1736,7 @@ private fun OptionChip(
     locked: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = com.focusguard.app.ui.theme.appCardShape()
     Row(
         modifier = modifier
             .height(38.dp)

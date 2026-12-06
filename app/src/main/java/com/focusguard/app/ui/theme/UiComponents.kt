@@ -288,6 +288,19 @@ internal fun liquidTuning(a: Appearance, isLight: Boolean = false): LiquidTuning
  * 半透明容器 + 细边框（无 Material 阴影），配合页面背景光斑呈现高级材质感。
  */
 @Composable
+/**
+ * 全局卡片形状：跟随「外观 → 卡片 → 圆角」的滑动值。
+ *
+ * 之前各页面各自写死 RoundedCornerShape(12.dp/20.dp…)，设置里的圆角滑块
+ * 只影响 inkCard 的默认值，所以用户拖了完全看不出来。
+ * 卡片类容器统一改用这个函数，圆角就真的全局可调了。
+ */
+@androidx.compose.runtime.Composable
+fun appCardShape(): androidx.compose.ui.graphics.Shape =
+    androidx.compose.foundation.shape.RoundedCornerShape(
+        AppearanceState.get(androidx.compose.ui.platform.LocalContext.current).cardCorner.dp
+    )
+
 fun Modifier.inkCard(
     container: Color? = null,
     corner: Dp? = null,
