@@ -120,7 +120,37 @@ class AiClient {
         }
     }
 
+    /**
+     * 全局限流拦截器：所有 AI 请求（检测/对话/解析/测试）共用一把锁。
+     * 检测请求（postRequest 打的 X-FG-Kind: detection）保底 4 次/分钟，
+     * 交互式最多用剩余额度；429 时全局暂停（读 Retry-After）。
+     */
+    private class AiGateInterceptor : okhttp3.Interceptor {
+        override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+            val kind = if (chain.request().header("X-FG-Kind") == "detection") {
+                AiRateLimiter.Kind.DETECTION
+            } else {
+                AiRateLimiter.Kind.INTERACTIVE
+            }
+            AiRateLimiter.acquireBlocking(kind)
+            try {
+                val resp = chain.proceed(chain.request())
+                if (resp.code == 429) {
+                    val ra = resp.header("Retry-After")?.trim()?.toLongOrNull()
+                    AiRateLimiter.on429(ra)
+                    Log.w(TAG, "触发 429，全局暂停 ${AiRateLimiter.pauseLeftSeconds()}s（Retry-After=$ra）")
+                } else if (resp.isSuccessful) {
+                    AiRateLimiter.onSuccess()
+                }
+                return resp
+            } finally {
+                AiRateLimiter.release()
+            }
+        }
+    }
+
     private val client = OkHttpClient.Builder()
+        .addInterceptor(AiGateInterceptor())
         .connectTimeout(20, TimeUnit.SECONDS)
         // 读超时 90s：思考模型（agnes 等）生成 1024 token 的推理可能超过 45s，
         // 之前 45s 导致频繁 "请求失败：timeout"
@@ -130,6 +160,7 @@ class AiClient {
 
     /** 测试连接专用的短超时客户端：失败要尽快反馈，不能让用户干等 90 秒。 */
     private val testClient = OkHttpClient.Builder()
+        .addInterceptor(AiGateInterceptor())
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
@@ -147,40 +178,20 @@ class AiClient {
     ): AiResult = withContext(Dispatchers.IO) {
         val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
 
-        // 降级链：优先带 tools（函数调用，输出结构化，思考模型也能正常返回）
-        // → tools 模式 400 或解析失败 → 去掉 tools 重试（走 content JSON）
-        // → 仍失败（detail 不被支持）→ 再去掉 detail 重试
+        // 最多两次请求：带 tools → 失败则用最简请求重试一次。
+        // 原来「3 路协议降级 + 网络重试」一次检测最多 4 个请求，会撞 Agnes 免费 RPM。
         val withTools = postRequest(
             baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt, apiFormat,
             withDetail = true, withTools = true, enforcementHint = enforcementHint
         )
-        // 网络失败（超时/断连）：可能只是临时网络抖动或 tools 参数导致服务端
-        // 处理变慢。用最简请求（去 detail + 去 tools）重试一次，不再递归降级，
-        // 避免网络持续故障时一次检测卡 3 次超时。
-        if (withTools.networkFailed) {
-            Log.w(TAG, "tools 模式网络失败（${withTools.reason}），最简请求重试一次")
-            return@withContext postRequest(
-                baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt, apiFormat,
-                withDetail = false, withTools = false, enforcementHint = enforcementHint
-            )
+        if (!withTools.networkFailed && !withTools.retryable && !withTools.parseFailed) {
+            return@withContext withTools
         }
-        if (withTools.retryable || withTools.parseFailed) {
-            Log.w(TAG, "tools 模式失败（400=${withTools.retryable} 解析失败=${withTools.parseFailed}），降级为 content 模式重试")
-            val contentOnly = postRequest(
-                baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt, apiFormat,
-                withDetail = true, withTools = false, enforcementHint = enforcementHint
-            )
-            if (contentOnly.retryable || contentOnly.parseFailed) {
-                Log.w(TAG, "content 模式仍失败，去掉 detail 完全降级重试")
-                return@withContext postRequest(
-                    baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt, apiFormat,
-                    withDetail = false, withTools = false
-                )
-            }
-            contentOnly
-        } else {
-            withTools
-        }
+        Log.w(TAG, "首次请求失败（network=${withTools.networkFailed} 400=${withTools.retryable} 解析=${withTools.parseFailed}），最简请求重试一次")
+        postRequest(
+            baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt, apiFormat,
+            withDetail = false, withTools = false, enforcementHint = enforcementHint
+        )
     }
 
     /**
@@ -676,7 +687,7 @@ class AiClient {
                     baseUrl, apiKey, modelName, base64Image, whitelist, customPrompt,
                     withDetail, withTools, enforcementHint
                 )
-            }
+            }.newBuilder().header("X-FG-Kind", "detection").build()
 
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string().orEmpty()
@@ -974,7 +985,8 @@ class AiClient {
 
 {"c":"分类","p":置信度,"r":"提醒语","s":是否隐私敏感}
 
-分类 c 只能是三者之一：STUDY_WORK（学习、工作、编程、阅读文档、网课、教程、办公）、ENTERTAINMENT（游戏、娱乐短视频、直播、漫画、社交闲逛、购物）、NEUTRAL（锁屏、桌面、设置、通话、导航）。
+分类 c 只能是三者之一：STUDY_WORK（学习、工作、编程、阅读文档、网课、教程、办公）、ENTERTAINMENT（游戏、娱乐短视频、直播、漫画、购物信息流）、NEUTRAL（锁屏、桌面、设置、通话、导航）。
+判定边界：正常聊天（微信/QQ/钉钉私聊群聊）、查看商品规格/订单、看课程或学习资料，都**不算**娱乐（聊天/购物页面给 NEUTRAL，学习内容给 STUDY_WORK）；只有连续刷到短视频/直播/娱乐信息流才是 ENTERTAINMENT。带播放进度条的课程、教程视频算 STUDY_WORK。
 
 p 是置信度，0 到 1 之间的小数。
 

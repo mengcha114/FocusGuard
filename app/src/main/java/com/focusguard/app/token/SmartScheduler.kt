@@ -68,13 +68,16 @@ class SmartScheduler(
         private const val MIN_RATIO = 1.0 / 6.0
 
         /** 稳定学习时的间隔放宽比（base 的 2 倍）。 */
-        private const val MAX_RATIO = 2.0
+        private const val MAX_RATIO = 1.0
 
         /** 硬下限：秒。太密会明显耗电且 token 飙升。 */
         private const val MIN_SECONDS = 20L
 
         /** 硬上限：秒（10 分钟）。 */
-        private const val MAX_SECONDS = 600L
+        private const val MAX_SECONDS = 300L
+
+    /** 屏幕熄灭时的间隔：熄屏不检测，保持省电节奏。 */
+    private const val OFF_SECONDS = 600L
 
         /** 提醒折半的最大次数（超过按满档算，避免间隔趋近 0）。 */
         private const val MAX_WARN_HALVING = 3
@@ -178,15 +181,16 @@ class SmartScheduler(
     fun nextDelaySeconds(
         screenOn: Boolean = true,
         foregroundPackage: String? = currentPackage,
-        lastWasError: Boolean = false
+        lastWasError: Boolean = false,
+        foregroundCategory: com.focusguard.app.detection.AppCategory? = null
     ): Long {
         val baseSeconds = baseMinutes.coerceAtLeast(1) * 60.0
 
         // 熄屏：没有画面可检测，直接用上限省电
         if (!screenOn) {
-            lastIntervalSeconds = MAX_SECONDS
+            lastIntervalSeconds = OFF_SECONDS
             lastReason = "屏幕熄灭，省电节奏"
-            return MAX_SECONDS
+            return OFF_SECONDS
         }
 
         // ── 1. 风险映射：interval = base · (MIN_RATIO)^risk，risk=0 时再放宽 ──
@@ -218,6 +222,25 @@ class SmartScheduler(
         if (lastWasError) {
             seconds = max(seconds, 60.0)
             reasonParts.add("上次失败，退避 ≥60s")
+        }
+
+        // ── 5. 高风险应用节奏上限：短视频/游戏/社交不跟着"学习期"放缓 ──
+        if (foregroundCategory != null) {
+            val cap = when (foregroundCategory) {
+                com.focusguard.app.detection.AppCategory.SHORT_VIDEO -> 90.0
+                com.focusguard.app.detection.AppCategory.GAME -> 60.0
+                com.focusguard.app.detection.AppCategory.SOCIAL -> 120.0
+                com.focusguard.app.detection.AppCategory.VIDEO -> 120.0
+                else -> null
+            }
+            if (cap != null && seconds > cap) {
+                seconds = cap
+                reasonParts.add("${foregroundCategory.name} 节奏上限 ${cap.toInt()}s")
+            }
+            if (cap != null && risk > 0.5 && seconds > 30.0) {
+                seconds = 30.0
+                reasonParts.add("高风险 → 30s")
+            }
         }
 
         val result = seconds.toLong().coerceIn(MIN_SECONDS, MAX_SECONDS)

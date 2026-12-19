@@ -404,6 +404,14 @@ class DetectionPipeline(
             }.getOrDefault("")
             val effectivePrompt = buildString {
                 append(settings.aiCustomPrompt)
+                // 上下文：当前应用名与类别（提高判准，几乎不增加请求次数）
+                val appName = label.ifBlank { pkg }
+                val cat = appInfo?.category?.name ?: "UNKNOWN"
+                append("\n\n当前前台应用：$appName（类别：$cat）。")
+                if (!screenText.isNullOrBlank()) {
+                    append("屏幕文字摘要：")
+                    append(screenText.take(200))
+                }
                 if (memoText.isNotBlank()) {
                     append("\n\n用户的待办事项（检测到娱乐时，在提醒语里引用还没做完的事，鼓励用户去做）：\n")
                     append(memoText)

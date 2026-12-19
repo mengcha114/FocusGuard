@@ -265,6 +265,8 @@ class MonitorService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var monitorJob: Job? = null
     private var consecutiveViolations = 0
+    /** 5 分钟滚动窗（按包名），替换「连续 2 次」计数；非违规不清零。 */
+    private val violationWindow = com.focusguard.app.data.RollingViolationWindow()
 
     /** 提醒→锁机 宽限期任务（用户切回学习可免锁）。 */
     private var gracePeriodJob: Job? = null
@@ -620,11 +622,19 @@ class MonitorService : Service() {
             categoryStore = categoryStore
         )
 
+        // 读取用户设置的 AI 每分钟上限（默认 6，留出 Agnes 免费 RPM 余量）
+        runCatching { com.focusguard.app.ai.AiRateLimiter.configure(this) }
         settings.serviceRunning = true
         // 意愿标记：以后即使录屏授权被系统回收，也知道应该自动恢复
         settings.guardEnabled = true
         isRunning = true
         consecutiveViolations = 0
+        // 滚动窗跨服务重启保留（之前只用内存字段，重启就清零）
+        runCatching {
+            val raw = getSharedPreferences("violation_window", MODE_PRIVATE)
+                .getString("events", "").orEmpty()
+            violationWindow.restore(raw)
+        }
         scheduler = AdaptiveScheduler(settings.intervalMinutes)
         smartScheduler = com.focusguard.app.token.SmartScheduler(settings.intervalMinutes)
 
@@ -782,18 +792,20 @@ class MonitorService : Service() {
             } catch (e: Exception) {
                 true
             }
-            val fg = try {
+            val fgInfo = try {
                 com.focusguard.app.detection.AppClassifier
-                    .classifyForegroundApp(this, categoryStore)?.packageName
+                    .classifyForegroundApp(this, categoryStore)
             } catch (e: Exception) {
                 null
             }
+            val fg = fgInfo?.packageName
             // 让调度器学习该应用的停留时长
             smart.onForegroundApp(fg)
             val seconds = smart.nextDelaySeconds(
                 screenOn = screenOn,
                 foregroundPackage = fg,
-                lastWasError = lastDetectionWasError
+                lastWasError = lastDetectionWasError,
+                foregroundCategory = fgInfo?.category
             )
             // 暴露给 UI 展示
             smartIntervalSeconds = seconds
@@ -1014,8 +1026,19 @@ class MonitorService : Service() {
         var action = "NONE"
         if (isViolation) {
             consecutiveViolations++
-            action = if (consecutiveViolations >= settings.consecutiveViolations.coerceAtLeast(1)) {
+            val pkgKey = outcome.packageName.ifBlank { "?" }
+            val hits = violationWindow.record(pkgKey, System.currentTimeMillis())
+            runCatching {
+                getSharedPreferences("violation_window", MODE_PRIVATE).edit()
+                    .putString("events", violationWindow.serialize()).apply()
+            }
+            action = if (hits >= settings.consecutiveViolations.coerceAtLeast(1)) {
                 consecutiveViolations = 0
+                violationWindow.clearPkg(pkgKey)
+                runCatching {
+                    getSharedPreferences("violation_window", MODE_PRIVATE).edit()
+                        .putString("events", violationWindow.serialize()).apply()
+                }
                 if (isManualTest) {
                     // 手动测试只报告结果，不真的锁机
                     "WARN"
@@ -1037,6 +1060,7 @@ class MonitorService : Service() {
                 "WARN"
             }
         } else if (outcome.source != DetectionSource.ERROR) {
+            // 滚动窗：非违规不清零（原「连续计数」会被中性/隐私/错误清零，大间隔下永远凑不够）
             consecutiveViolations = 0
             // 已回到学习/中性状态：撤掉之前的提醒横幅
             AlertNotifier.cancelAlert(this)
