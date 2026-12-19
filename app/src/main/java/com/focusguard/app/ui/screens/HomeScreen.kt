@@ -161,25 +161,72 @@ fun HomeScreen(
         if (com.focusguard.app.challenge.ChallengeMode.needsGrade()) {
             item {
                 StaggerIn(5) {
-                    Row(
+                    val mistakeCtx = androidx.compose.ui.platform.LocalContext.current
+                    val mistakes = remember { com.focusguard.app.data.MistakeStore(mistakeCtx).all() }
+                    val glassOn = com.focusguard.app.ui.theme.isGlassActive()
+                    val mistakeShape = com.focusguard.app.ui.theme.appCardShape()
+                    val mistakeInteraction = androidx.compose.foundation.interaction.MutableInteractionSource()
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(Modifier.inkCardCompat())
-                            
-                            .clickable { onOpenMistakes() }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Book,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            .clickable(
+                                interactionSource = mistakeInteraction,
+                                indication = null,
+                                onClick = onOpenMistakes
+                            )
+                            .pressScale(mistakeInteraction, 0.98f)
+                            .glassSurface(
+                                shape = mistakeShape,
+                                tint = MaterialTheme.colorScheme.surfaceVariant,
+                                surfaceAlpha = 0.30f
+                            ),
+                        shape = mistakeShape,
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        border = if (glassOn) null else BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                        ),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (glassOn) Color.Transparent
+                            else com.focusguard.app.ui.theme.cardContainer()
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text("错题本", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.weight(1f))
-                        Text("查看错题与解析", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Book,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "错题本",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                Text(
+                                    text = if (mistakes.isEmpty()) "暂无错题"
+                                    else "共 ${mistakes.size} 道",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = if (mistakes.isEmpty()) "答错的题目会自动记在这里，可展开看解析"
+                                else "点开查看错题与解析",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                            )
+                        }
                     }
                 }
             }
