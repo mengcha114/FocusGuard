@@ -23,6 +23,25 @@ val LocalGlassBlur = compositionLocalOf<GlassBlur?> { null }
 
 object GlassBlurFactory {
 
+    /** 背景图层是否还是空的（首帧刚提交时偶发）。 */
+    fun isBlank(source: ImageBitmap): Boolean {
+        return runCatching {
+            val bmp = source.asAndroidBitmap()
+            var allTransparent = true
+            for (y in 0 until 8) {
+                for (x in 0 until 8) {
+                    val px = bmp.getPixel(
+                        (bmp.width - 1) * x / 7,
+                        (bmp.height - 1) * y / 7
+                    )
+                    if ((px ushr 24) and 0xFF != 0) { allTransparent = false; break }
+                }
+                if (!allTransparent) break
+            }
+            allTransparent
+        }.getOrDefault(true)
+    }
+
     /** 生成模糊背景。在主线程调用 `toImageBitmap` 之后，把本函数放到 IO 线程。 */
     fun make(source: ImageBitmap, scale: Int = 4, radius: Int = 5, passes: Int = 2): GlassBlur? {
         return runCatching {

@@ -616,18 +616,37 @@ class MainActivity : ComponentActivity() {
                         rootAppearance.imageDim, rootAppearance.imageBlur,
                         rootAppearance.glow, rootAppearance.glowIntensity,
                         rootAppearance.glowMotion, rootAppearance.gradientStyle,
+                        rootAppearance.liquidBlur,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.primary,
                         MaterialTheme.colorScheme.tertiary
                     )
                     LaunchedEffect(blurKey) {
+                        // 等背景真的画出来（首帧可能还是空图层），最多重试 4 次
+                        kotlinx.coroutines.delay(100)
                         runCatching {
-                            androidx.compose.runtime.withFrameNanos { }
-                            val shot = bgGfxLayer.toImageBitmap()
-                            softBackground = kotlinx.coroutines.withContext(
-                                kotlinx.coroutines.Dispatchers.Default
-                            ) {
-                                com.focusguard.app.ui.theme.GlassBlurFactory.make(shot)
+                            var shot: androidx.compose.ui.graphics.ImageBitmap? = null
+                            for (attempt in 0 until 4) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                kotlinx.coroutines.delay(90L)
+                                val s = runCatching { bgGfxLayer.toImageBitmap() }.getOrNull()
+                                if (s != null && s.width > 0 &&
+                                    !com.focusguard.app.ui.theme.GlassBlurFactory.isBlank(s)
+                                ) { shot = s; break }
+                            }
+                            if (shot != null) {
+                                softBackground = kotlinx.coroutines.withContext(
+                                    kotlinx.coroutines.Dispatchers.Default
+                                ) {
+                                    com.focusguard.app.ui.theme.GlassBlurFactory.make(
+                                        source = shot,
+                                        scale = 4,
+                                        // 模糊滑杆 0–24 → 低分辨率图上的模糊半径
+                                        radius = (rootAppearance.liquidBlur.coerceIn(0, 24) / 3.5f)
+                                            .toInt().coerceIn(1, 8),
+                                        passes = 2
+                                    )
+                                }
                             }
                         }
                     }

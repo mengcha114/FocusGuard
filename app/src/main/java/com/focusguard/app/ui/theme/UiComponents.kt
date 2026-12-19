@@ -136,10 +136,18 @@ fun Modifier.glassSurface(
                     val sc = blur.scale
                     val iw = blur.image.width
                     val ih = blur.image.height
-                    val srcX = (pos.x / sc).toInt().coerceIn(0, (iw - 1).coerceAtLeast(0))
-                    val srcY = (pos.y / sc).toInt().coerceIn(0, (ih - 1).coerceAtLeast(0))
-                    val srcW = (size.width / sc).toInt().coerceIn(1, (iw - srcX).coerceAtLeast(1))
-                    val srcH = (size.height / sc).toInt().coerceIn(1, (ih - srcY).coerceAtLeast(1))
+                    // 折射模拟：按「折射强度」把源区域向内收一点 → 卡片里的背景轻微放大（凸透镜感）
+                    val zoom = 1f + (a.liquidRefraction.coerceIn(0, 100) / 100f) * 0.08f
+                    val halfW = (size.width / 2f) / sc / zoom
+                    val halfH = (size.height / 2f) / sc / zoom
+                    val cx = (pos.x + size.width / 2f) / sc
+                    val cy = (pos.y + size.height / 2f) / sc
+                    val srcXf = (cx - halfW).coerceIn(0f, (iw - 1).toFloat())
+                    val srcYf = (cy - halfH).coerceIn(0f, (ih - 1).toFloat())
+                    val srcX = srcXf.toInt()
+                    val srcY = srcYf.toInt()
+                    val srcW = (halfW * 2f).toInt().coerceIn(1, (iw - srcX).coerceAtLeast(1))
+                    val srcH = (halfH * 2f).toInt().coerceIn(1, (ih - srcY).coerceAtLeast(1))
                     drawImage(
                         image = blur.image,
                         srcOffset = androidx.compose.ui.unit.IntOffset(srcX, srcY),
@@ -160,6 +168,28 @@ fun Modifier.glassSurface(
                                 Color.White.copy(alpha = 0.30f),
                                 Color.White.copy(alpha = 0.06f),
                                 Color.Transparent
+                            )
+                        )
+                    )
+                    // 斜向反光
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.16f),
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.05f)
+                            ),
+                            start = androidx.compose.ui.geometry.Offset.Zero,
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height)
+                        )
+                    )
+                    // 底部内阴影：玻璃厚度/下沉感
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.06f + 0.12f * t.depth)
                             )
                         )
                     )
