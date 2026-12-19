@@ -608,6 +608,7 @@ class MainActivity : ComponentActivity() {
                     // Android 12 以下没有 RenderEffect：把背景截成位图做 CPU 模糊，
                     // 卡片按位置裁剪它来显示"磨砂透出背景"（库里 blur/lens 在低版本会静默跳过）。
                     val bgGfxLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+                    val glassDensity = androidx.compose.ui.platform.LocalDensity.current.density
                     var softBackground by remember {
                         mutableStateOf<com.focusguard.app.ui.theme.GlassBlur?>(null)
                     }
@@ -642,8 +643,9 @@ class MainActivity : ComponentActivity() {
                                         source = shot,
                                         scale = 4,
                                         // 模糊滑杆 0–24 → 低分辨率图上的模糊半径
-                                        radius = (rootAppearance.liquidBlur.coerceIn(0, 24) / 3.5f)
-                                            .toInt().coerceIn(1, 8),
+                                        // 1/4 分辨率图上的半径：dp × 屏幕密度 ÷ 4（再稍微加强一点）
+                                        radius = (rootAppearance.liquidBlur.coerceIn(0, 24) *
+                                            glassDensity / 3.0f).toInt().coerceIn(2, 16),
                                         passes = 2
                                     )
                                 }

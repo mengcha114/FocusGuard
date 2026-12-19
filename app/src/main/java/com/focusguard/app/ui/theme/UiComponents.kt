@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -159,6 +160,63 @@ fun Modifier.glassSurface(
                         ),
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
                     )
+                    // ── 边缘折射带：边缘窄带里的背景放大并内收，模拟玻璃边缘的弯折 ──
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val corner = (outline as? androidx.compose.ui.graphics.Outline.Rounded)
+                        ?.roundRect?.topLeftCornerRadius?.x ?: 0f
+                    val lensH = (t.refractionHeight.toPx() *
+                        (0.6f + 0.8f * (a.liquidRefraction.coerceIn(0, 100) / 100f)))
+                        .coerceAtMost(minOf(size.width, size.height) * 0.30f)
+                        .coerceAtLeast(2f)
+                    if (lensH > 2f) {
+                        val outer = androidx.compose.ui.graphics.Path().apply {
+                            addRoundRect(
+                                androidx.compose.ui.geometry.RoundRect(
+                                    0f, 0f, size.width, size.height,
+                                    androidx.compose.ui.geometry.CornerRadius(corner)
+                                )
+                            )
+                        }
+                        val inner = androidx.compose.ui.graphics.Path().apply {
+                            addRoundRect(
+                                androidx.compose.ui.geometry.RoundRect(
+                                    lensH, lensH,
+                                    size.width - lensH, size.height - lensH,
+                                    androidx.compose.ui.geometry.CornerRadius(
+                                        (corner - lensH).coerceAtLeast(1f)
+                                    )
+                                )
+                            )
+                        }
+                        val band = androidx.compose.ui.graphics.Path().apply {
+                            op(
+                                outer, inner,
+                                androidx.compose.ui.graphics.PathOperation.Difference
+                            )
+                        }
+                        clipPath(band) {
+                            val insetX = (size.width / sc) * 0.12f
+                            val insetY = (size.height / sc) * 0.12f
+                            val bX = (srcXf + insetX).toInt().coerceIn(0, (iw - 1).coerceAtLeast(0))
+                            val bY = (srcYf + insetY).toInt().coerceIn(0, (ih - 1).coerceAtLeast(0))
+                            val bW = (srcW - insetX * 2f).toInt().coerceAtLeast(1)
+                                .coerceAtMost((iw - bX).coerceAtLeast(1))
+                            val bH = (srcH - insetY * 2f).toInt().coerceAtLeast(1)
+                                .coerceAtMost((ih - bY).coerceAtLeast(1))
+                            drawImage(
+                                image = blur.image,
+                                srcOffset = androidx.compose.ui.unit.IntOffset(bX, bY),
+                                srcSize = androidx.compose.ui.unit.IntSize(bW, bH),
+                                dstOffset = androidx.compose.ui.unit.IntOffset(0, 0),
+                                dstSize = androidx.compose.ui.unit.IntSize(
+                                    size.width.toInt().coerceAtLeast(1),
+                                    size.height.toInt().coerceAtLeast(1)
+                                ),
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                            )
+                        }
+                    }
+
                     // 半透明底色（保证文字对比度）
                     drawRect(surfaceBase.copy(alpha = effectiveAlpha.coerceIn(0f, 0.82f)))
                     // 顶部到下方的高光渐变 → "玻璃厚度"
@@ -392,7 +450,7 @@ internal fun liquidTuning(a: Appearance, isLight: Boolean = false): LiquidTuning
     val n = (a.cardOpacity.coerceIn(40, 100) - 40f) / 60f
     // 表面厚度取官方区间（0.4~0.6 之间）：太薄会在亮背景上"消失"只剩描边，
     // 太厚又变成毛玻璃。默认 78% ≈ 0.42（浅色）/ 0.36（深色）。
-    val cardAlpha = if (isLight) 0.10f + n * 0.50f else 0.08f + n * 0.44f
+    val cardAlpha = if (isLight) 0.08f + n * 0.42f else 0.06f + n * 0.36f
     // 底栏单独给更高的基底，且**独立可调**：它横跨在滚动内容上，
     // 太透会显得"糊"、字也压不住。卡片仍保持通透（边缘折射要能看见）。
     val nb = (a.barOpacity.coerceIn(40, 100) - 40f) / 60f
