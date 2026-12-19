@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun FaqScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var open by remember { mutableStateOf(0) }
     var unfreezeResult by remember { mutableStateOf<String?>(null) }
     val advanced = remember {
@@ -32,8 +33,7 @@ fun FaqScreen(onBack: () -> Unit) {
         add("锁机没生效 / 被悬浮窗盖住" to "确认「悬浮窗」权限已开、无障碍服务已连接；锁机时尽量不要开带悬浮窗的应用。")
         add("权限要开哪些" to "设置右上角「权限设置」里逐项看：悬浮窗、无障碍、使用情况、通知是必需项。")
         add("答题时想打草稿" to "答题页底部有个「✎」按钮，点开就是草稿纸；草稿纸也可以双指缩放、换页，底部有橡皮和尺寸。")
-        add("API 使用教程" to "到「设置 → AI 检测 → API 设置」里填三项：\n1) API 地址：OpenAI 兼容接口，例 https://api.openai.com/v1\n2) API Key：服务商给你的密钥\n3) 模型名称：例 gpt-4o-mini 或 deepseek-chat\n填完保存，用它下面的「测试连接」确认能通。页面里还有「清空聊天」等开关，按需开。")
-        add("答题难度调不到更低" to "设置 → 答题年级 → 答题难度 里选「简单」；它只影响锁机答题，设置类的验证题本来就是三位数加法。")
+        add("API 使用教程（推荐 Agnes，免费）" to "1) 用浏览器打开 platform.agnes-ai.com，注册并登录。\n2) 登录后在控制台找到「API Keys」→「新建/创建 Key」，复制（sk- 开头）。\n3) 回到本应用：设置 → AI 检测 → API 设置，点「厂商预设」里的「Agnes」——地址和模型自动填好（模型是免费的 agnes-3.0-flash）。\n4) 把复制的 Key 粘贴到「API 密钥」。\n5) 点「测试连接」，提示成功后返回即可。\n\n国内站账号：把 API 地址改成 https://api.agnes-ai.cn/v1 再试。")
         add("更新与数据" to "数据都在本机；卸载应用会清掉全部记录与题库进度。")
     }
 
@@ -100,6 +100,13 @@ fun FaqScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            title.startsWith("API 使用教程") -> {
+                                Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(8.dp))
+                                TextButton(onClick = { uri.openUri("https://platform.agnes-ai.com/") }) {
+                                    Text("打开 Agnes 官网（一键注册）", fontSize = 13.sp)
+                                }
+                            }
                             else -> {
                                 Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -108,5 +115,18 @@ fun FaqScreen(onBack: () -> Unit) {
                 }
             }
         }
+
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "如果还有更多问题，欢迎提 issue 或去作者评论区反馈：",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "https://b23.tv/dIQyvHi",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { uri.openUri("https://b23.tv/dIQyvHi") }
+        )
     }
 }
