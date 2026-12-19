@@ -67,6 +67,16 @@ class MistakeStore(context: Context) {
         save(current)
     }
 
+    /** 删除指定记录（批量选择用）。按 (时间, 题干) 匹配，避免重叠记录误删。 */
+    @Synchronized
+    fun remove(records: Collection<MistakeRecord>) {
+        if (records.isEmpty()) return
+        val keys = records.map { it.at to it.question }.toSet()
+        val left = all().filter { (it.at to it.question) !in keys }
+        cache = left
+        save(left)
+    }
+
     @Synchronized
     fun clear() {
         cache = emptyList()
