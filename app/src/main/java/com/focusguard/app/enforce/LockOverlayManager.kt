@@ -3177,6 +3177,9 @@ object LockOverlayManager {
         session.startedAt = android.os.SystemClock.elapsedRealtime()
         challengeQuestionText?.text = session.question.question
         challengeFeedbackText?.visibility = View.GONE
+        // 选项区是按题目重建的：换题必须重绘，否则会残留上一题的选项
+        // （用户反馈：题干是英语题、选项却是上一题的选项）
+        runCatching { renderKeyboard(context, lockState, session) }
         refreshAnswerText(session)
         // 刷新换题按钮状态（次数可能已达上限）
         challengeRefreshButton?.let { btn ->
