@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -377,6 +378,7 @@ private fun BatchEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -699,36 +701,6 @@ private fun AppEditSheet(
             // ── 应用类型 ──────────────────────────────
             Text("应用类型", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
 
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("悬浮窗豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "锁机时允许它弹出悬浮窗（不被遮盖/冻结）",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = overlayExempt,
-                    onCheckedChange = { overlayExempt = it }
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("冻结豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "锁机与 AI 执法都不会冻结它（如系统「主题中心」）",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = freezeExempt,
-                    onCheckedChange = { freezeExempt = it }
-                )
-            }
             val options = listOf(
                 null to "自动识别",
                 AppCategory.GAME to "游戏",
@@ -837,6 +809,45 @@ private fun AppEditSheet(
 
             errorMsg?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+
+            // ── 豁免开关（放到最后，避免把「应用类型」标签和选项拆开）──
+            Text(
+                "豁免（可选）",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+            )
+
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("悬浮窗豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "锁机时允许它弹出悬浮窗（不被遮盖/冻结）",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = overlayExempt,
+                    onCheckedChange = { overlayExempt = it }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("冻结豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "锁机与 AI 执法都不会冻结它（如系统「主题中心」）",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = freezeExempt,
+                    onCheckedChange = { freezeExempt = it }
+                )
             }
 
             Spacer(Modifier.height(4.dp))
