@@ -2,6 +2,11 @@ package com.focusguard.app.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -357,7 +362,7 @@ fun AppControlScreen() {
     }
 }
 
-/** 批量设置弹窗：应用类型 / 允许使用时长 / 最多使用时长 / 清除管控（改动需答题，与单应用一致）。 */
+/** 批量设置弹窗：类型 / 时长 一次设置到多个应用；底部固定操作栏。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BatchEditSheet(
@@ -370,112 +375,154 @@ private fun BatchEditSheet(
     var maxText by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    fun applyNow() {
+        val trigger = allowText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        val hard = maxText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        if (allowText.trim().isNotEmpty() && trigger == null) {
+            errorMsg = "「允许使用时间」要填数字（分钟）"; return
+        }
+        if (maxText.trim().isNotEmpty() && hard == null) {
+            errorMsg = "「最多使用时间」要填数字（分钟）"; return
+        }
+        if (trigger != null && hard != null && hard < trigger) {
+            errorMsg = "「最多使用时间」不能小于「允许使用时间」"; return
+        }
+        if (selectedCategory == null && trigger == null && hard == null) {
+            errorMsg = "至少要改一项（类型 / 时长）"; return
+        }
+        onApply(selectedCategory, trigger, hard, false)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                "批量设置 · 已选 $count 个应用",
-                fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                "只填你想改的项；没填的保持原样。保存前需要答一道题（和单应用设置一样）。",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-            )
+        Column(Modifier.fillMaxWidth()) {
+            // ── 固定头部 ─────────────────────────────
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "批量设置 · 已选 $count 个应用",
+                        fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        "只填你想改的项；没填的保持原样。保存前需要答一道题",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                    )
+                }
+                TextButton(onClick = { onApply(null, null, null, true) }) {
+                    Text(
+                        "清除管控",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
 
-            Text("应用类型", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            val options = listOf(
-                null to "不修改",
-                AppCategory.GAME to "游戏",
-                AppCategory.STUDY to "学习/办公",
-                AppCategory.VIDEO to "视频",
-                AppCategory.SHORT_VIDEO to "短视频",
-                AppCategory.SOCIAL to "社交",
-                AppCategory.SYSTEM to "系统"
-            )
-            options.chunked(4).forEach { rowItems ->
+            // ── 中部：可滚动 ─────────────────────────
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 14.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetLabel("应用类型")
+                val options = listOf(
+                    null to "不修改",
+                    AppCategory.GAME to "游戏",
+                    AppCategory.STUDY to "学习/办公",
+                    AppCategory.VIDEO to "视频",
+                    AppCategory.SHORT_VIDEO to "短视频",
+                    AppCategory.SOCIAL to "社交",
+                    AppCategory.SYSTEM to "系统"
+                )
+                options.chunked(4).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        repeat(4) { idx ->
+                            val opt = rowItems.getOrNull(idx)
+                            if (opt == null) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                CategoryChip(
+                                    label = opt.second,
+                                    selected = selectedCategory == opt.first,
+                                    onClick = { selectedCategory = opt.first },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                SheetLabel("使用时长限制（可选）")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    rowItems.forEach { (cat, label) ->
-                        FilterChip(
-                            shape = RoundedCornerShape(10.dp),
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(label, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    OutlinedTextField(
+                        value = allowText,
+                        onValueChange = { allowText = it; errorMsg = null },
+                        label = { Text("允许（分钟）", fontSize = 12.sp) },
+                        placeholder = { Text("不修改", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = maxText,
+                        onValueChange = { maxText = it; errorMsg = null },
+                        label = { Text("最多（分钟）", fontSize = 12.sp) },
+                        placeholder = { Text("不修改", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                Text(
+                    "留空 = 不修改；最多使用时间需 ≥ 允许使用时间",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                )
+                errorMsg?.let {
+                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
             }
 
+            // ── 固定底部操作栏 ───────────────────────
             HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
-            Text("使用时长限制（可选）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(
-                value = allowText,
-                onValueChange = { allowText = it; errorMsg = null },
-                label = { Text("允许使用时间（分钟）") },
-                placeholder = { Text("留空 = 不修改；如 30") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-            OutlinedTextField(
-                value = maxText,
-                onValueChange = { maxText = it; errorMsg = null },
-                label = { Text("最多使用时间（分钟）") },
-                placeholder = { Text("留空 = 不修改；如 60，超过后全屏封锁") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-            errorMsg?.let {
-                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("取消") }
+                Button(
+                    onClick = { applyNow() },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("应用到 $count 个应用", fontSize = 14.sp) }
             }
-
-            Button(
-                onClick = {
-                    val trigger = allowText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-                    val hard = maxText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-                    if (allowText.trim().isNotEmpty() && trigger == null) {
-                        errorMsg = "「允许使用时间」要填数字（分钟）"; return@Button
-                    }
-                    if (maxText.trim().isNotEmpty() && hard == null) {
-                        errorMsg = "「最多使用时间」要填数字（分钟）"; return@Button
-                    }
-                    if (trigger != null && hard != null && hard < trigger) {
-                        errorMsg = "「最多使用时间」不能小于「允许使用时间」"; return@Button
-                    }
-                    if (selectedCategory == null && trigger == null && hard == null) {
-                        errorMsg = "至少要改一项（类型 / 时长）"; return@Button
-                    }
-                    onApply(selectedCategory, trigger, hard, false)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text("应用到 $count 个应用", fontSize = 15.sp) }
-
-            OutlinedButton(
-                onClick = { onApply(null, null, null, true) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) { Text("清除这 $count 个应用的管控（解除限时/封锁）", fontSize = 14.sp) }
         }
     }
 }
@@ -615,7 +662,7 @@ private fun AppControlRow(
     }
 }
 
-/** 应用编辑底部弹窗：类型 + 允许使用时间 + 最多使用时间。 */
+/** 应用编辑底部弹窗：应用类型 + 保护 + 豁免；底部固定「取消 / 保存」。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppEditSheet(
@@ -663,7 +710,6 @@ private fun AppEditSheet(
     }
 
     // 是否有未保存的更改：任一字段与初始值不同即为"脏"。
-    // 无更改 → 保存按钮灰色（禁用感）；有更改 → 亮色可保存；改回原值自动恢复灰色。
     val isDirty = selectedCategory != initialCategory ||
         allowMinutes != initialAllow ||
         maxMinutes != initialMax ||
@@ -674,186 +720,212 @@ private fun AppEditSheet(
     var showVerify by remember { mutableStateOf(false) }
     var pendingRule by remember { mutableStateOf<AppUsageRule?>(null) }
 
+    // 敏感应用状态
+    var settingsRevision by remember { mutableIntStateOf(0) }
+    val sensitiveNow = remember(app.packageName, settingsRevision) {
+        runCatching {
+            com.focusguard.app.data.Settings(context).sensitiveApps
+                .split(',', '，', ';', '；', '、', '\n')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .any { app.packageName.lowercase().contains(it) || (app.label.isNotBlank() && app.label.lowercase().contains(it)) }
+        }.getOrDefault(false)
+    }
+    var marked by remember(app.packageName, settingsRevision) { mutableStateOf(sensitiveNow) }
+
+    fun onSaveClick() {
+        val trigger = allowMinutes.trim().toIntOrNull()
+        val hard = maxMinutes.trim().toIntOrNull()
+        when {
+            trigger != null && trigger <= 0 ->
+                errorMsg = "允许使用时间必须大于 0"
+            hard != null && hard <= 0 ->
+                errorMsg = "最多使用时间必须大于 0"
+            trigger != null && hard != null && hard < trigger ->
+                errorMsg = "最多使用时间必须 ≥ 允许使用时间"
+            else -> {
+                val rule = if (trigger != null || hard != null) {
+                    AppUsageRule(
+                        packageName = app.packageName,
+                        triggerMinutes = trigger,
+                        hardBlockMinutes = hard
+                    )
+                } else null
+                // 防篡改：首次配置免费，之后每次保存需答题验证
+                val settings = com.focusguard.app.data.Settings(context)
+                // 豁免名单即时写入（与规则一起保存）
+                writeExempt(settings)
+                if (settings.settingsEditCount > 0) {
+                    pendingRule = rule
+                    showVerify = true
+                } else {
+                    settings.settingsEditCount = settings.settingsEditCount + 1
+                    onSaved(selectedCategory, rule)
+                }
+            }
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = app.label,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = app.packageName,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
-            )
-
-            // ── 应用类型 ──────────────────────────────
-            Text("应用类型", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
-
-            val options = listOf(
-                null to "自动识别",
-                AppCategory.GAME to "游戏",
-                AppCategory.STUDY to "学习/办公",
-                AppCategory.VIDEO to "视频",
-                AppCategory.SHORT_VIDEO to "短视频",
-                AppCategory.SOCIAL to "社交",
-                AppCategory.SYSTEM to "系统"
-            )
-            options.chunked(4).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowItems.forEach { (cat, label) ->
-                        FilterChip(shape = RoundedCornerShape(10.dp),
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(label, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+        Column(Modifier.fillMaxWidth()) {
+            // ── 固定头部 ─────────────────────────────
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Text(
+                    text = app.label,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = app.packageName,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                )
             }
-
-            Spacer(Modifier.height(4.dp))
-            // 敏感标记改动后强制重算（同一弹窗内连续切换）
-            var settingsRevision by remember { mutableIntStateOf(0) }
-            // ── 标为敏感（写回敏感应用列表，检测时跳过截屏与内容上传）──
-            val sensitiveNow = remember(app.packageName, settingsRevision) {
-                runCatching {
-                    com.focusguard.app.data.Settings(context).sensitiveApps
-                        .split(',', '，', ';', '；', '、', '\n')
-                        .map { it.trim().lowercase() }
-                        .filter { it.isNotEmpty() }
-                        .any { app.packageName.lowercase().contains(it) || (app.label.isNotBlank() && app.label.lowercase().contains(it)) }
-                }.getOrDefault(false)
-            }
-            var marked by remember(app.packageName, settingsRevision) { mutableStateOf(sensitiveNow) }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("标为敏感应用", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
-                    Text(
-                        "检测到此应用时不截图、不读屏幕内容、不上传",
-                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                    )
-                }
-                Switch(checked = marked, onCheckedChange = { on ->
-                    // 锁机期间禁止改「检测相关」配置（与设置页同一条规则）：
-                    // 标为敏感会让该应用直接免检（L0 直接 PRIVACY_SKIP），
-                    // 属于能被用来绕过执法的改动。
-                    if (com.focusguard.app.data.LockState(context).isLocked) {
-                        android.widget.Toast.makeText(
-                            context,
-                            "锁机期间不能修改检测与隐私配置，锁机结束后再改",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                        return@Switch
-                    }
-                    marked = on
-                    val store = com.focusguard.app.data.Settings(context)
-                    val cur = store.sensitiveApps
-                        .split(',', '，', ';', '；', '、', '\n')
-                        .map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
-                    if (on) {
-                        if (cur.none { it.equals(app.packageName, true) }) cur.add(app.packageName)
-                    } else {
-                        cur.removeAll { it.equals(app.packageName, true) }
-                    }
-                    store.sensitiveApps = cur.joinToString(",")
-                    settingsRevision++
-                })
-            }
-
+            Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
 
-            // ── 使用时长 ──────────────────────────────
-            Text("使用时长限制（可选）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+            // ── 中部：可滚动 ─────────────────────────
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 14.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetLabel("应用类型")
+                val options = listOf(
+                    null to "自动识别",
+                    AppCategory.GAME to "游戏",
+                    AppCategory.STUDY to "学习/办公",
+                    AppCategory.VIDEO to "视频",
+                    AppCategory.SHORT_VIDEO to "短视频",
+                    AppCategory.SOCIAL to "社交",
+                    AppCategory.SYSTEM to "系统"
+                )
+                options.chunked(4).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        repeat(4) { idx ->
+                            val opt = rowItems.getOrNull(idx)
+                            if (opt == null) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                CategoryChip(
+                                    label = opt.second,
+                                    selected = selectedCategory == opt.first,
+                                    onClick = { selectedCategory = opt.first },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
 
-            OutlinedTextField(
-                value = allowMinutes,
-                onValueChange = { allowMinutes = it; errorMsg = null },
-                label = { Text("允许使用时间（分钟）") },
-                placeholder = { Text("如 30，超过后开始 AI 检测") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-            OutlinedTextField(
-                value = maxMinutes,
-                onValueChange = { maxMinutes = it; errorMsg = null },
-                label = { Text("最多使用时间（分钟）") },
-                placeholder = { Text("如 60，超过后全屏封锁") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-            Text(
-                text = "留空表示不限制，最多使用时间必须 ≥ 允许使用时间；"
-                    + "设了时长的应用在到点前不做 AI 检测，没设规则的应用照常检测",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                SheetLabel("保护")
+                SettingSwitchRow(
+                    title = "标为敏感应用",
+                    subtitle = "检测到此应用时不截图、不读屏幕内容、不上传",
+                    checked = marked,
+                    onCheckedChange = switch@{ on ->
+                        // 锁机期间禁止改「检测相关」配置（与设置页同一条规则）
+                        if (com.focusguard.app.data.LockState(context).isLocked) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "锁机期间不能修改检测与隐私配置，锁机结束后再改",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                            return@switch
+                        }
+                        marked = on
+                        val store = com.focusguard.app.data.Settings(context)
+                        val cur = store.sensitiveApps
+                            .split(',', '，', ';', '；', '、', '\n')
+                            .map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                        if (on) {
+                            if (cur.none { it.equals(app.packageName, true) }) cur.add(app.packageName)
+                        } else {
+                            cur.removeAll { it.equals(app.packageName, true) }
+                        }
+                        store.sensitiveApps = cur.joinToString(",")
+                        settingsRevision++
+                    }
+                )
 
-            errorMsg?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            }
-
-            // ── 豁免开关（放到最后，避免把「应用类型」标签和选项拆开）──
-            Text(
-                "豁免（可选）",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-            )
-
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("悬浮窗豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "锁机时允许它弹出悬浮窗（不被遮盖/冻结）",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = allowMinutes,
+                        onValueChange = { allowMinutes = it; errorMsg = null },
+                        label = { Text("允许（分钟）", fontSize = 12.sp) },
+                        placeholder = { Text("不限", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = maxMinutes,
+                        onValueChange = { maxMinutes = it; errorMsg = null },
+                        label = { Text("最多（分钟）", fontSize = 12.sp) },
+                        placeholder = { Text("不限", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
-                androidx.compose.material3.Switch(
-                    checked = overlayExempt,
-                    onCheckedChange = { overlayExempt = it }
+                Text(
+                    text = "留空 不限；最多使用时间需 ≥ 允许使用时间",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("冻结豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "锁机与 AI 执法都不会冻结它（如系统「主题中心」）",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                errorMsg?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                SheetLabel("豁免（可选）")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        .padding(horizontal = 14.dp, vertical = 2.dp)
+                ) {
+                    SettingSwitchRow(
+                        title = "悬浮窗豁免",
+                        subtitle = "锁机时允许它弹出悬浮窗",
+                        checked = overlayExempt,
+                        onCheckedChange = { overlayExempt = it }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                    SettingSwitchRow(
+                        title = "冻结豁免",
+                        subtitle = "锁机与 AI 执法都不会冻结它",
+                        checked = freezeExempt,
+                        onCheckedChange = { freezeExempt = it }
                     )
                 }
-                androidx.compose.material3.Switch(
-                    checked = freezeExempt,
-                    onCheckedChange = { freezeExempt = it }
-                )
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            // ── 操作按钮 ──────────────────────────────
+            // ── 固定底部操作栏 ───────────────────────
+            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
@@ -862,38 +934,7 @@ private fun AppEditSheet(
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("取消") }
                 Button(
-                    onClick = {
-                        val trigger = allowMinutes.trim().toIntOrNull()
-                        val hard = maxMinutes.trim().toIntOrNull()
-                        when {
-                            trigger != null && trigger <= 0 ->
-                                errorMsg = "允许使用时间必须大于 0"
-                            hard != null && hard <= 0 ->
-                                errorMsg = "最多使用时间必须大于 0"
-                            trigger != null && hard != null && hard < trigger ->
-                                errorMsg = "最多使用时间必须 ≥ 允许使用时间"
-                            else -> {
-                                val rule = if (trigger != null || hard != null) {
-                                    AppUsageRule(
-                                        packageName = app.packageName,
-                                        triggerMinutes = trigger,
-                                        hardBlockMinutes = hard
-                                    )
-                                } else null
-                                // 防篡改：首次配置免费，之后每次保存需答题验证
-                                val settings = com.focusguard.app.data.Settings(context)
-                                // 豁免名单即时写入（与规则一起保存）
-                                writeExempt(settings)
-                                if (settings.settingsEditCount > 0) {
-                                    pendingRule = rule
-                                    showVerify = true
-                                } else {
-                                    settings.settingsEditCount = settings.settingsEditCount + 1
-                                    onSaved(selectedCategory, rule)
-                                }
-                            }
-                        }
-                    },
+                    onClick = { onSaveClick() },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     enabled = isDirty,
@@ -906,7 +947,7 @@ private fun AppEditSheet(
             }
         }
 
-        // ── 修改规则答题验证对话框（答错即换题、错 5 次冷却 1 分钟、换题 5 次） ──
+        // ── 修改规则答题验证对话框 ──
         if (showVerify) {
             com.focusguard.app.ui.components.VerifyDialog(
                 title = "修改规则需先答题",
@@ -922,5 +963,74 @@ private fun AppEditSheet(
                 onCancel = { showVerify = false }
             )
         }
+    }
+}
+
+/** 小节标题（统一样式）。 */
+@Composable
+private fun SheetLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+    )
+}
+
+/** 等宽类型芯片：单行、不折行。 */
+@Composable
+private fun CategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val bg = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
+    val line = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    Box(
+        modifier = modifier
+            .height(38.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, line, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** 标题 + 说明 + 开关 的一行。 */
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
