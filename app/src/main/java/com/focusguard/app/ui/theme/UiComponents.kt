@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -105,6 +108,108 @@ fun Modifier.glassSurface(
     // 各页面历史上写死的 surfaceAlpha 仅作占位保留，不再覆盖用户设置。
     val effectiveAlpha = t.cardSurfaceAlpha
     val surfaceBase = if (isLight) Color(0xFFFAFAFA) else tint
+
+    // ── Android 12 以下：库的 blur / lens / colorControls 全部被 API 门控跳过 ──
+    // 只剩半透明底色会变成"白蒙版"。这里用预模糊的背景位图按位置裁剪绘制 + 亮边 + 投影，
+    // 做出真正的磨砂玻璃观感（API 31/33+ 才走真正的 backdrop 效果）。
+    if (android.os.Build.VERSION.SDK_INT < 31) {
+        val blur = LocalGlassBlur.current
+        if (blur != null) {
+            var pos by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            return this
+                .onGloballyPositioned { pos = it.positionInRoot() }
+                .then(
+                    if (t.depth > 0f) {
+                        Modifier.shadow(
+                            elevation = (6f + 10f * t.depth).dp,
+                            shape = shape,
+                            clip = false
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(shape)
+                .drawBehind {
+                    val sc = blur.scale
+                    val iw = blur.image.width
+                    val ih = blur.image.height
+                    val srcX = (pos.x / sc).toInt().coerceIn(0, (iw - 1).coerceAtLeast(0))
+                    val srcY = (pos.y / sc).toInt().coerceIn(0, (ih - 1).coerceAtLeast(0))
+                    val srcW = (size.width / sc).toInt().coerceIn(1, (iw - srcX).coerceAtLeast(1))
+                    val srcH = (size.height / sc).toInt().coerceIn(1, (ih - srcY).coerceAtLeast(1))
+                    drawImage(
+                        image = blur.image,
+                        srcOffset = androidx.compose.ui.unit.IntOffset(srcX, srcY),
+                        srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+                        dstOffset = androidx.compose.ui.unit.IntOffset(0, 0),
+                        dstSize = androidx.compose.ui.unit.IntSize(
+                            size.width.toInt().coerceAtLeast(1),
+                            size.height.toInt().coerceAtLeast(1)
+                        ),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                    )
+                    // 半透明底色（保证文字对比度）
+                    drawRect(surfaceBase.copy(alpha = effectiveAlpha.coerceIn(0f, 0.82f)))
+                    // 顶部到下方的高光渐变 → "玻璃厚度"
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.30f),
+                                Color.White.copy(alpha = 0.06f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                }
+                .then(
+                    if (t.highlight > 0f && t.borderStrength > 0f) {
+                        Modifier.drawWithContent {
+                            drawContent()
+                            val outline = shape.createOutline(
+                                size,
+                                layoutDirection,
+                                this
+                            )
+                            val path = androidx.compose.ui.graphics.Path()
+                            when (outline) {
+                                is androidx.compose.ui.graphics.Outline.Rounded ->
+                                    path.addRoundRect(outline.roundRect)
+                                is androidx.compose.ui.graphics.Outline.Rectangle ->
+                                    path.addRect(outline.rect)
+                                is androidx.compose.ui.graphics.Outline.Generic ->
+                                    path.addPath(outline.path)
+                                else -> {}
+                            }
+                            // 亮边（玻璃边缘）
+                            drawPath(
+                                path = path,
+                                color = Color.White.copy(
+                                    alpha = (0.35f + 0.45f * t.highlight * t.borderStrength)
+                                        .coerceAtMost(0.9f)
+                                ),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = (1.0f + 1.2f * t.highlight * t.borderStrength).dp.toPx()
+                                )
+                            )
+                            // 内阴影（底边厚度感）
+                            drawPath(
+                                path = path,
+                                color = Color.Black.copy(alpha = 0.10f + 0.15f * t.depth),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = (2.4f * t.depth + 1f).dp.toPx()
+                                )
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+        }
+        // 没有拿到模糊背景：退回半透明纯色
+        return this.clip(shape).background(tint.copy(alpha = 0.55f))
+    }
+
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -128,8 +233,8 @@ fun Modifier.glassSurface(
         } else {
             {
                 com.kyant.backdrop.highlight.Highlight(
-                    width = (0.4f + 0.5f * t.highlight * t.borderStrength).dp,
-                    alpha = (0.30f + 0.65f * t.highlight * (0.4f + 0.6f * t.borderStrength))
+                    width = (1.0f + 1.4f * t.highlight * t.borderStrength).dp,
+                    alpha = (0.55f + 0.35f * t.highlight * (0.4f + 0.6f * t.borderStrength))
                         .coerceAtMost(0.95f)
                 )
             }
@@ -139,8 +244,8 @@ fun Modifier.glassSurface(
         } else {
             {
                 Shadow(
-                    radius = (8f + 14f * t.depth).dp,
-                    alpha = 0.24f * t.depth
+                    radius = (10f + 16f * t.depth).dp,
+                    alpha = 0.12f + 0.16f * t.depth
                 )
             }
         },
@@ -149,8 +254,8 @@ fun Modifier.glassSurface(
         } else {
             {
                 InnerShadow(
-                    radius = (6f * t.depth).dp,
-                    alpha = 0.28f * t.depth
+                    radius = (2f + 4f * t.depth).dp,
+                    alpha = 0.12f + 0.20f * t.depth
                 )
             }
         },
@@ -261,11 +366,12 @@ internal fun liquidTuning(a: Appearance, isLight: Boolean = false): LiquidTuning
     val nb = (a.barOpacity.coerceIn(40, 100) - 40f) / 60f
     val barAlpha = if (isLight) 0.34f + nb * 0.40f else 0.32f + nb * 0.40f
     return LiquidTuning(
-        blur = (a.liquidBlur.coerceIn(0, 24) * 0.70f).dp,
+        // 官方示例：对话框 blur 16dp(亮)/8dp(暗)、lens(24dp, 48dp=2×高度)
+        blur = (a.liquidBlur.coerceIn(0, 24) * (if (isLight) 0.9f else 0.6f)).dp,
         barBlur = (a.liquidBlur.coerceIn(0, 24) * 1.00f).dp,
         refractionHeight = h,
-        // 1.3 倍：边缘有明显弯折与色散，中心仍是平的，不会把内容卷起来
-        refractionAmount = h * (a.liquidRefraction.coerceIn(0, 100) / 100f * 1.3f),
+        // 折射量按高度换算：100% ≈ 2× 高度（官方 lens(24,48)）；之前只有 0.5×，几乎看不出弯折
+        refractionAmount = h * (0.8f + a.liquidRefraction.coerceIn(0, 100) / 100f * 1.2f),
         highlight = if (border <= 0f || a.liquidHighlight <= 0) {
             0f
         } else {
@@ -274,7 +380,7 @@ internal fun liquidTuning(a: Appearance, isLight: Boolean = false): LiquidTuning
         borderStrength = border,
         depth = a.liquidDepth.coerceIn(0, 100) / 100f,
         saturation = a.liquidSaturation.coerceIn(80, 160) / 100f,
-        brightness = a.liquidBrightness.coerceIn(-30, 30) / 100f,
+        brightness = a.liquidBrightness.coerceIn(-30, 30) / 100f + (if (isLight) 0.08f else 0f),
         depthEffect = a.liquidDepthEffect,
         dispersion = a.liquidDispersion,
         cardSurfaceAlpha = cardAlpha,

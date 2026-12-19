@@ -334,19 +334,19 @@ fun AppearancePanel() {
                 onClick = {
                     set {
                         it.copy(
-                            liquidRefractionHeight = 14,
-                            liquidRefraction = 40,
-                            liquidBlur = 12,
-                            liquidHighlight = 35,
-                            liquidDepth = 20,
-                            liquidDepthEffect = false,
+                            liquidRefractionHeight = 18,
+                            liquidRefraction = 80,
+                            liquidBlur = 14,
+                            liquidHighlight = 60,
+                            liquidDepth = 35,
+                            liquidDepthEffect = true,
                             liquidDispersion = false,
-                            liquidSaturation = 105,
+                            liquidSaturation = 135,
                             liquidBrightness = 0,
                             liquidLensSize = 100,
-                            barOpacity = 86,
-                            cardOpacity = 88,
-                            cardBorder = 30
+                            barOpacity = 84,
+                            cardOpacity = 84,
+                            cardBorder = 40
                         )
                     }
                 },

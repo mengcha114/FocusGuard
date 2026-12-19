@@ -27,27 +27,27 @@ data class Appearance(
     /** 背景渐变配色预设：0 跟随主题，1 极光，2 暖砂，3 深海，4 森野，5 紫雾，6 灰阶。 */
     val gradientStyle: Int = 0,
     /** 卡片描边强度（0–100，0 为无描边）。 */
-    val cardBorder: Int = 30,
+    val cardBorder: Int = 40,
     /** 液态玻璃折射高度（dp，8–40）。 */
-    val liquidRefractionHeight: Int = 14,
+    val liquidRefractionHeight: Int = 18,
     /** 液态玻璃折射强度（0–100，影响边缘弯折幅度）。 */
-    val liquidRefraction: Int = 40,
+    val liquidRefraction: Int = 80,
     /** 液态玻璃模糊半径（0–24dp，柔化后方文字避免叠字）。 */
-    val liquidBlur: Int = 12,
+    val liquidBlur: Int = 14,
     /** 底栏选中胶囊饱满度（85–105%）。 */
     val liquidLensSize: Int = 100,
     /** 液态底栏不透明度（40–100，独立于卡片）。 */
-    val barOpacity: Int = 86,
+    val barOpacity: Int = 84,
     /** 液态玻璃高光强度（0–100，边缘亮线/顶部反光）。 */
-    val liquidHighlight: Int = 35,
+    val liquidHighlight: Int = 60,
     /** 立体感：外阴影 + 内阴影 + 顶亮底暗（0–100）。 */
-    val liquidDepth: Int = 20,
+    val liquidDepth: Int = 35,
     /** 折射景深效果（边缘厚度感，Android 13+）。 */
-    val liquidDepthEffect: Boolean = false,
+    val liquidDepthEffect: Boolean = true,
     /** 边缘色散（彩虹边，Android 13+）。 */
     val liquidDispersion: Boolean = false,
     /** 采样背景饱和度（80–160%）。 */
-    val liquidSaturation: Int = 105,
+    val liquidSaturation: Int = 135,
     /** 采样背景亮度（-30–30%）。 */
     val liquidBrightness: Int = 0,
     /** 光晕强度（10–100）。 */
@@ -57,7 +57,7 @@ data class Appearance(
     /** 卡片风格：玻璃 / 实色 / 描边。 */
     val cardStyle: Int = CARD_GLASS,
     /** 卡片不透明度（40–100，玻璃风格下生效）。 */
-    val cardOpacity: Int = 88,
+    val cardOpacity: Int = 84,
     /** 旧版圆角档位（保留用于迁移，新设置请用 [cornerDp]）。 */
     val corner: Int = CORNER_MEDIUM,
     /** 卡片圆角（dp，6–40）。滑动可调，默认 18。 */
@@ -145,6 +145,22 @@ data class Appearance(
                     .putBoolean("liquid_dispersion", false)
                     .putInt("liquid_saturation", 105)
                     .putBoolean("liquid_v2", true)
+                    .apply()
+            }
+            // 液态玻璃 v3：按官方比例（lens 2×高度、高光/阴影可见）+ Android 10 软件磨砂
+            if (!p.getBoolean("liquid_v3", false)) {
+                p.edit()
+                    .putInt("card_border", 40)
+                    .putInt("liquid_refraction_height", 18)
+                    .putInt("liquid_refraction", 80)
+                    .putInt("liquid_blur", 14)
+                    .putInt("card_opacity", 84)
+                    .putInt("bar_opacity", 84)
+                    .putInt("liquid_highlight", 60)
+                    .putInt("liquid_depth", 35)
+                    .putBoolean("liquid_depth_effect", true)
+                    .putInt("liquid_saturation", 135)
+                    .putBoolean("liquid_v3", true)
                     .apply()
             }
             val d = Appearance()

@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -603,8 +605,35 @@ class MainActivity : ComponentActivity() {
                     )
                     val isLiquidMode = rootAppearance.cardStyle ==
                         com.focusguard.app.ui.theme.Appearance.CARD_LIQUID
+                    // Android 12 以下没有 RenderEffect：把背景截成位图做 CPU 模糊，
+                    // 卡片按位置裁剪它来显示"磨砂透出背景"（库里 blur/lens 在低版本会静默跳过）。
+                    val bgGfxLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+                    var softBackground by remember {
+                        mutableStateOf<com.focusguard.app.ui.theme.GlassBlur?>(null)
+                    }
+                    val blurKey = listOf<Any>(
+                        rootAppearance.background, rootAppearance.imageFile,
+                        rootAppearance.imageDim, rootAppearance.imageBlur,
+                        rootAppearance.glow, rootAppearance.glowIntensity,
+                        rootAppearance.glowMotion, rootAppearance.gradientStyle,
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.tertiary
+                    )
+                    LaunchedEffect(blurKey) {
+                        runCatching {
+                            androidx.compose.runtime.withFrameNanos { }
+                            val shot = bgGfxLayer.toImageBitmap()
+                            softBackground = kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.Default
+                            ) {
+                                com.focusguard.app.ui.theme.GlassBlurFactory.make(shot)
+                            }
+                        }
+                    }
                     CompositionLocalProvider(
-                        com.focusguard.app.ui.theme.LocalAppBackdrop provides bgBackdrop
+                        com.focusguard.app.ui.theme.LocalAppBackdrop provides bgBackdrop,
+                        com.focusguard.app.ui.theme.LocalGlassBlur provides softBackground
                     ) {
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
@@ -612,11 +641,20 @@ class MainActivity : ComponentActivity() {
                             .background(MaterialTheme.colorScheme.background)
                     ) {
                         // 全局背景层：纯色 / 渐变 / 网格 / 自定义图片 + 流光光晕（设置里可调）
-                        com.focusguard.app.ui.theme.AppBackground(
+                        androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .layerBackdrop(bgBackdrop)
-                        )
+                                .drawWithContent {
+                                    bgGfxLayer.record { this@drawWithContent.drawContent() }
+                                    drawLayer(bgGfxLayer)
+                                }
+                        ) {
+                            com.focusguard.app.ui.theme.AppBackground(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .layerBackdrop(bgBackdrop)
+                            )
+                        }
                     Scaffold(
                         bottomBar = {
                             // 动态选中：根据当前导航目的地高亮对应标签
