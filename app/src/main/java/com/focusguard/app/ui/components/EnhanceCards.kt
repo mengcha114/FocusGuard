@@ -80,7 +80,7 @@ fun LockHardeningCard() {
         SwitchRow(
             title = "锁机期间冻结娱乐应用",
             hint = if (canFreeze) {
-                "锁机时冻结游戏、视频与社交类应用（含 AI 判定与你手动标记的），解锁后自动解冻"
+                "锁机时冻结游戏、视频、社交类应用，解锁自动解冻"
             } else {
                 "需要 Dhizuku 或 Shizuku 授权后才能使用"
             },
@@ -121,8 +121,7 @@ fun LockHardeningCard() {
         var hideRecents by remember { mutableStateOf(settings.hideFromRecents) }
         SwitchRow(
             title = "隐藏最近任务",
-            hint = "已在系统层面写死：本应用始终不出现在最近任务里（防止被顺手划掉 = 杀进程，" +
-                "守护与锁机都会中断）。这个开关保留作记录，不再生效",
+            hint = "已固定为不出现在最近任务（此开关仅作记录）",
             checked = true,
             enabled = false
         ) { _ -> }
@@ -131,8 +130,7 @@ fun LockHardeningCard() {
         var forceStop by remember { mutableStateOf(settings.forceStopUnlocked) }
         SwitchRow(
             title = "无授权时用「强行停止」停掉被锁应用",
-            hint = "没有 Shizuku/Dhizuku 授权时（也无法冻结应用），由无障碍代点系统的" +
-                "「强行停止」把被锁应用真停掉；过程在封锁页后面完成。有授权时优先冻结。默认开",
+            hint = "没有授权时，由无障碍代你「强行停止」被锁应用",
             checked = forceStop,
             enabled = true
         ) { value ->
@@ -150,8 +148,7 @@ fun LockHardeningCard() {
         var autoGrant by remember { mutableStateOf(settings.autoGrantProjection) }
         SwitchRow(
             title = "重启后自动授权屏幕录制",
-            hint = "屏幕录制的授权重启后必然失效。打开后由无障碍服务替你点掉系统的" +
-                "「立即开始录制」弹窗，不用手动确认；不打开则等你自己点一下。默认开",
+            hint = "替你点掉录屏授权弹窗，不用手动确认",
             checked = autoGrant,
             enabled = true
         ) { value ->
@@ -166,8 +163,7 @@ fun LockHardeningCard() {
         var blockShot by remember { mutableStateOf(settings.blockScreenshots) }
         SwitchRow(
             title = "禁止截屏与录屏",
-            hint = "截图/录屏会失败（外部相机拍到的也只能是黑屏），最近任务缩略图变空白；" +
-                "锁机页、答题页、封锁页一律强制禁止，这个开关只作用于主界面",
+            hint = "锁机时禁止截图录屏（此开关只影响主界面）",
             checked = blockShot,
             enabled = true
         ) { value ->
@@ -185,8 +181,7 @@ fun LockHardeningCard() {
         var pinning by remember { mutableStateOf(settings.pinningLock) }
         SwitchRow(
             title = "锁机时固定锁机页",
-            hint = "用系统自带的「屏幕固定」把锁机页钉住：Home / 最近任务 / 下拉状态栏都按不动，" +
-                "不需要 Shizuku/Dhizuku；系统自带的\"按住返回+最近任务\"退出手势仍然有效（见下一项）",
+            hint = "用系统「屏幕固定」钉住锁机页，Home/最近任务/通知栏都按不动",
             checked = pinning,
             enabled = true
         ) { value ->
@@ -204,8 +199,7 @@ fun LockHardeningCard() {
         var blockUnpin by remember { mutableStateOf(settings.blockPinningEscape) }
         SwitchRow(
             title = "拦住\"退出屏幕固定\"确认框",
-            hint = "屏幕固定是系统留的官方逃生手势（按住返回+最近任务）。拦住它更严，但" +
-                "答不出题又记不住密码时会彻底困住（只能长按电源键硬重启）。默认关",
+            hint = "拦住系统的退出屏幕固定手势（忘密码时只能长按电源键重启）",
             checked = blockUnpin,
             enabled = true
         ) { value ->
@@ -223,8 +217,7 @@ fun LockHardeningCard() {
         var blockPower by remember { mutableStateOf(settings.blockPowerMenu) }
         SwitchRow(
             title = "锁机时拦住关机/重启菜单",
-            hint = "长按电源键弹出的关机/重启菜单会被自动收起，少一条\"重启绕过锁机\"的路。" +
-                "长按电源键约 10 秒的硬件重启仍然拦不住",
+            hint = "收起关机/重启菜单；长按电源键 10 秒仍可硬重启",
             checked = blockPower,
             enabled = true
         ) { value ->
@@ -242,8 +235,7 @@ fun LockHardeningCard() {
         var stranger by remember { mutableStateOf(settings.strangerGuard) }
         SwitchRow(
             title = "锁机时限制盖在上方的应用",
-            hint = "语音助手等盖在锁机页上方时：先顶回锁机页；同一应用反复出现就冻结它" +
-                "（系统助手尽量隐藏）。系统 UI、桌面、输入法、电话、相机永不误伤",
+            hint = "盖住锁机页的应用先顶回，反复出现就冻结",
             checked = stranger,
             enabled = true
         ) { value ->
@@ -261,9 +253,7 @@ fun LockHardeningCard() {
         var autoResume by remember { mutableStateOf(settings.autoResumeGuardOnBoot) }
         SwitchRow(
             title = "开机后自动恢复守护",
-            hint = "重启手机后会自己打开应用并把屏幕录制授权弹出来、由无障碍替你点确认，" +
-                "不用手动操作；关掉则只留一条「点这里恢复」的通知。" +
-                "部分手机的自启动管理会拦开机广播，那样就只能手动恢复",
+            hint = "开机后自动恢复守护并点掉录屏授权",
             checked = autoResume,
             enabled = true
         ) { value ->
