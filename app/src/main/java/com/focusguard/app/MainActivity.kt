@@ -1207,7 +1207,7 @@ class MainActivity : ComponentActivity() {
                                     if (restartReady) {
                                         Toast.makeText(
                                             this,
-                                            "Dhizuku 已授权并初始化完成，应用即将自动重启",
+                                            "Dhizuku 已授权并初始化完成",
                                             Toast.LENGTH_LONG
                                         ).show()
                                         restartAfterDhizukuAuthorization()
@@ -1267,24 +1267,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restartAfterDhizukuAuthorization() {
-        android.os.Handler(mainLooper).postDelayed({
-            // 紧邻实际重启动作再次检查，消除初始化/Toast 延迟期间进入锁机的竞态。
-            if (isLockActiveNow()) {
-                Thread { clearDhizukuRestartCompleted() }.start()
-                return@postDelayed
+        // 旧实现先 startActivity(launcher)+finishAffinity 模拟重启：在部分 ROM 上会
+        // 黑屏卡死（用户反馈"提示即将自动重启后黑屏"）。授权后真正需要的只是
+        // 清掉授权前的 Binder/DPM 缓存，进程内重置即可，下次调用自动重连初始化。
+        com.focusguard.app.util.StartupTrace.mark(this, "main.dhizukuReset")
+        com.focusguard.app.enhance.DhizukuEnhancer.resetForRetry()
+        Thread {
+            val ok = runCatching {
+                com.focusguard.app.enhance.DhizukuEnhancer.ensureReady(applicationContext)
+            }.getOrDefault(false)
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (ok) "Dhizuku 已就绪" else "Dhizuku 已授权，稍后会自动重连",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            val restartIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            } ?: return@postDelayed
-            // 不再 killProcess：自杀和"闪退"在用户眼里完全一样，而且不产生任何日志。
-            // 改为进程内重启界面 + 让 Dhizuku 连接缓存失效（下次读取自动重新初始化）。
-            com.focusguard.app.util.StartupTrace.mark(this, "main.dhizukuRestart")
-            com.focusguard.app.enhance.DhizukuEnhancer.resetForRetry()
-            runCatching {
-                startActivity(restartIntent)
-                finishAffinity()
-            }
-        }, 300L)
+        }.start()
     }
 
     private fun isLockActiveNow(): Boolean = runCatching {
@@ -1326,14 +1325,8 @@ class MainActivity : ComponentActivity() {
             if (!ready) return@Thread
             // 必须同步持久化，并在耗时初始化结束后再次确认仍未进入锁机。
             if (!markDhizukuRestartCompleted()) return@Thread
-            runOnUiThread {
-                Toast.makeText(
-                    this,
-                    "正在完成 Dhizuku 初始化，应用将自动重启一次",
-                    Toast.LENGTH_LONG
-                ).show()
-                restartAfterDhizukuAuthorization()
-            }
+            // 旧版本这里会重启应用；现在只清缓存，不再重启界面（避免黑屏卡死）。
+            com.focusguard.app.enhance.DhizukuEnhancer.resetForRetry()
         }.start()
     }
 

@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun FaqScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var open by remember { mutableStateOf(0) }
     var unfreezeResult by remember { mutableStateOf<String?>(null) }
     val advanced = remember {
@@ -103,7 +102,15 @@ fun FaqScreen(onBack: () -> Unit) {
                             title.startsWith("API 使用教程") -> {
                                 Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(8.dp))
-                                TextButton(onClick = { uri.openUri("https://platform.agnes-ai.com/") }) {
+                                TextButton(onClick = {
+                                    com.focusguard.app.util.LeaveGuard.open(
+                                        context,
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("https://platform.agnes-ai.com/")
+                                        )
+                                    )
+                                }) {
                                     Text("打开 Agnes 官网（一键注册）", fontSize = 13.sp)
                                 }
                             }
@@ -126,7 +133,15 @@ fun FaqScreen(onBack: () -> Unit) {
             "https://b23.tv/dIQyvHi",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable { uri.openUri("https://b23.tv/dIQyvHi") }
+            modifier = Modifier.clickable {
+                com.focusguard.app.util.LeaveGuard.open(
+                    context,
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://b23.tv/dIQyvHi")
+                    )
+                )
+            }
         )
     }
 }
