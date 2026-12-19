@@ -651,6 +651,13 @@ object LockPolicies {
     /** 锁机开始。幂等。 */
     fun onLockStart(context: Context) {
         val app = context.applicationContext
+        // 记下锁机开始时已存在的"持久冻结"，锁机结束只释放这期间新增的
+        // （用户之前手动冻的保持不动）
+        runCatching {
+            prefs(app).edit()
+                .putStringSet("persist_baseline", persistentFrozen(app))
+                .apply()
+        }
         // 锁机优先：撤下应用封锁悬浮窗，避免两层自制窗口抢 z-order
         runCatching { com.focusguard.app.enforce.AppBlockOverlay.hide() }
         val p = prefs(app)
@@ -705,6 +712,17 @@ object LockPolicies {
         val app = context.applicationContext
         // 陌生人守卫加的冻结/隐藏先还原（它记的是自己那一份，引用计数在内部处理）
         runCatching { com.focusguard.app.enforce.LockTopGuard.releaseAll(app) }
+        // 释放"锁机期间新增"的持久冻结（AI 执法/工具冻结）：主题中心这类被误判成
+        // 娱乐的应用以前会一直冻着，用户解锁后也没人解，壁纸主题全被重置。
+        runCatching {
+            val base = prefs(app).getStringSet("persist_baseline", emptySet()).orEmpty()
+            val added = persistentFrozen(app) - base
+            if (added.isNotEmpty()) {
+                unfreezePersistent(app, added)
+                prefs(app).edit().remove("persist_baseline").apply()
+                Log.d(TAG, "释放锁机期间新增的冻结 ${added.size} 个")
+            }
+        }
         val p = prefs(app)
         val editor = p.edit()
         editor.remove(KEY_SHIZUKU_WAS_READY)
@@ -746,22 +764,30 @@ object LockPolicies {
      */
     private fun freeze(context: Context, pkgs: Set<String>): String? {
         if (pkgs.isEmpty()) return null
+        // 豁免名单：用户加进来的应用（如系统「主题中心」）一律不冻结。
+        // 之前没有白名单，主题中心被当作娱乐应用反复挂起，解锁又没解开，
+        // 导致用户每次都要重新设置壁纸。
+        val exempt = runCatching {
+            com.focusguard.app.data.Settings(context).freezeWhitelist
+        }.getOrDefault(emptySet())
+        val effective = pkgs - exempt
+        if (effective.isEmpty()) return null
         // 本软件同时有 Shizuku 与 Dhizuku 两条挂起通道，Android 的挂起状态是
         // **按施加者分别记录**的：已经被任一通道挂起的包，再用另一通道施加会返回
         // 失败（或看似成功），而 PackageManager 的 FLAG_SUSPENDED 早已置位，
         // 复核会误判成「这次施加成功」→ 记错施主 → 锁机结束解不掉，包被永久冻结。
         // 因此先查真实状态：已经挂着就记空串（解冻时两条通道都试）。
-        if (stillSuspended(context, pkgs)) return ""
+        if (stillSuspended(context, effective)) return ""
 
         // DPM / Shizuku 返回「调用成功」也不等于真的挂起（施主已注销、系统拒绝等），
         // 必须用 FLAG_SUSPENDED 复核，否则日志会谎报「已冻结」。
-        if (DhizukuEnhancer.setPackagesSuspended(context, pkgs, true) &&
-            stillSuspended(context, pkgs)
+        if (DhizukuEnhancer.setPackagesSuspended(context, effective, true) &&
+            stillSuspended(context, effective)
         ) return "dhizuku"
-        if (ShizukuEnhancer.suspendPackages(pkgs, true) && stillSuspended(context, pkgs)) {
+        if (ShizukuEnhancer.suspendPackages(effective, true) && stillSuspended(context, effective)) {
             return "shizuku"
         }
-        Log.w(TAG, "冻结未真正生效（已复核 FLAG_SUSPENDED，Shizuku/Dhizuku 均未成功）：$pkgs")
+        Log.w(TAG, "冻结未真正生效（已复核 FLAG_SUSPENDED，Shizuku/Dhizuku 均未成功）：$effective")
         return null
     }
 

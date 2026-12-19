@@ -32,7 +32,9 @@ private data class AppEntry(val pkg: String, val label: String)
 fun OverlayWhitelistDialog(
     initial: Set<String>,
     onDismiss: () -> Unit,
-    onConfirm: (Set<String>) -> Unit
+    onConfirm: (Set<String>) -> Unit,
+    title: String = "悬浮窗豁免",
+    description: String = description
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var all by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
@@ -69,7 +71,7 @@ fun OverlayWhitelistDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("悬浮窗豁免", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Text(

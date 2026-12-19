@@ -543,6 +543,14 @@ gacha
     val overlayWhitelist: Set<String>
         get() = prefs.getStringSet(KEY_OVERLAY_WHITELIST, emptySet())?.toSet().orEmpty()
 
+    /** 冻结豁免白名单：锁机/AI 执法都不会挂起这些应用（改需答题）。 */
+    val freezeWhitelist: Set<String>
+        get() = prefs.getStringSet("freeze_whitelist", emptySet())?.toSet().orEmpty()
+
+    fun setFreezeWhitelist(pkgs: Set<String>) {
+        prefs.edit().putStringSet("freeze_whitelist", pkgs).apply()
+    }
+
     fun setOverlayWhitelist(pkgs: Set<String>) {
         prefs.edit().putStringSet(KEY_OVERLAY_WHITELIST, pkgs).apply()
     }

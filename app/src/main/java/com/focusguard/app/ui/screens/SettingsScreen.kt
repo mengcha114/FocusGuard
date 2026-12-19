@@ -965,6 +965,9 @@ fun SettingsScreen(
         run {
             var verifyOpen by remember { mutableStateOf(false) }
             var pickerOpen by remember { mutableStateOf(false) }
+            var freezeVerifyOpen by remember { mutableStateOf(false) }
+            var freezePickerOpen by remember { mutableStateOf(false) }
+            var freezeCount by remember { mutableStateOf(settings.freezeWhitelist.size) }
             var count by remember { mutableStateOf(settings.overlayWhitelist.size) }
             SettingsSection(
                 title = "悬浮窗豁免",
@@ -1015,6 +1018,45 @@ fun SettingsScreen(
                         settings.setOverlayWhitelist(picked)
                         count = picked.size
                         pickerOpen = false
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "当前冻结豁免 $freezeCount 个应用",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            Button(
+                onClick = { freezeVerifyOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            ) {
+                Icon(Icons.Default.Shield, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("管理冻结豁免应用", fontSize = 15.sp)
+            }
+            if (freezeVerifyOpen) {
+                com.focusguard.app.ui.components.VerifyDialog(
+                    title = "修改冻结豁免需要答题",
+                    description = "豁免名单里的应用在锁机与 AI 执法时都不会被冻结，属于放宽约束，需要先答对一道题。",
+                    confirmText = "验证并修改",
+                    onPassed = { freezeVerifyOpen = false; freezePickerOpen = true },
+                    onCancel = { freezeVerifyOpen = false }
+                )
+            }
+            if (freezePickerOpen) {
+                com.focusguard.app.ui.components.OverlayWhitelistDialog(
+                    initial = settings.freezeWhitelist,
+                    title = "冻结豁免",
+                    description = "勾选的应用不会被冻结（如系统「主题中心」）。",
+                    onDismiss = { freezePickerOpen = false },
+                    onConfirm = { picked ->
+                        settings.setFreezeWhitelist(picked)
+                        freezeCount = picked.size
+                        freezePickerOpen = false
                     }
                 )
             }
