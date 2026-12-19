@@ -70,7 +70,7 @@ private data class PendingVerify(
  *    - **检测时 AI 的提醒**自动进入对话（来源=AI 视觉的日志 reason）
  *    - **锁机工具**：AI 输出 `__LOCK__:<分钟数>` 即触发锁机
  *    - **冻结/解冻工具**：AI 输出 `__FREEZE__:<应用名>` / `__UNFREEZE__:<应用名>`；
- *      解冻由**应用本身弹出答题验证**（本地题库，错 2 次冷却 5 分钟），模型不得自己出题
+ *      解冻由**应用本身弹出答题验证**（本地题库，错 5 次冷却 1 分钟），模型不得自己出题
  *    - 对话历史持久化，切页不丢
  * 2. **检测日志**：保留原有的完整检测日志（含 AI 诊断与崩溃日志）。
  */
@@ -658,7 +658,7 @@ fun AiChatScreen() {
             description = pending.description +
                 "（本题由应用本地题库按你的年级「" +
                 com.focusguard.app.data.GradeStore(context).effective.label +
-                "」出题，与 AI 无关；答错立即换题，错 2 次要等 5 分钟）",
+                "」出题，与 AI 无关；答错立即换题，错 5 次要等 1 分钟）",
             confirmText = "验证并执行",
             onPassed = {
                 pendingVerify = null

@@ -907,7 +907,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // ── 停止守护答题验证对话框（答错即换题、错 2 次冷却 5 分钟、换题 5 次） ──
+            // ── 停止守护答题验证对话框（答错即换题、错 5 次冷却 1 分钟、换题 5 次） ──
             if (showStopVerify) {
                 com.focusguard.app.ui.components.VerifyDialog(
                     title = "停止守护需先答题",

@@ -247,7 +247,7 @@ private fun BlockSummary(
 /**
  * 内嵌答题解封（不弹对话框）。
  *
- * 规则与其他答题路径一致：错 1 次立即换题、错 2 次冷却 5 分钟（[AttemptGuard]），
+ * 规则与其他答题路径一致：错 1 次立即换题、错 5 次冷却 1 分钟（[AttemptGuard]），
  * 每题有时限，超时算答错；选择题显示选项文字（A. 星期一），填空题用自绘键盘输入。
  */
 @Composable
@@ -291,13 +291,13 @@ private fun InlineUnlockQuiz(
         feedbackIsError = true
         feedback = when {
             timeout && enteredCooldown ->
-                "超时且连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 5 分钟。正确答案：${question.answer}"
+                "超时且连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 1 分钟。正确答案：${question.answer}"
             timeout ->
-                "超时，算作答错，已换一题（再错 $wrongLeft 次需等待 5 分钟）。正确答案：${question.answer}"
+                "超时，算作答错，已换一题（再错 $wrongLeft 次需等待 1 分钟）。正确答案：${question.answer}"
             enteredCooldown ->
-                "连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 5 分钟。正确答案：${question.answer}"
+                "连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 1 分钟。正确答案：${question.answer}"
             else ->
-                "回答错误，已换一题（再错 $wrongLeft 次需等待 5 分钟）。上题答案：${question.answer}"
+                "回答错误，已换一题（再错 $wrongLeft 次需等待 1 分钟）。上题答案：${question.answer}"
         }
         cooldownSec = guard.cooldownSeconds
         nextQuestion()

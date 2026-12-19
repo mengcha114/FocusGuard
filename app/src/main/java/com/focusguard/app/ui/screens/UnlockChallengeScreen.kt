@@ -102,6 +102,49 @@ fun UnlockChallengeScreen(
     var cooldownSec by remember { mutableIntStateOf(((lockState.cooldownRemainingMs + 999) / 1000).toInt()) }
     var freeWrongLeft by remember { mutableIntStateOf(lockState.freeWrongLeft) }
     val cooling = cooldownSec > 0
+
+    // ── 自勉句（答题前）与倒计时确认 ─────────────────────
+    var selfTalk by remember {
+        mutableStateOf(
+            if (runCatching { com.focusguard.app.data.Settings(context).selfTalkEnabled }
+                    .getOrDefault(false)
+            ) {
+                com.focusguard.app.data.SelfTalkStore(context).random()
+            } else {
+                null
+            }
+        )
+    }
+    var selfTalkLeft by remember { mutableIntStateOf(selfTalk?.waitSeconds ?: 0) }
+    LaunchedEffect(selfTalk) {
+        var left = selfTalk?.waitSeconds ?: 0
+        selfTalkLeft = left
+        while (left > 0) {
+            kotlinx.coroutines.delay(1000L)
+            left--
+            selfTalkLeft = left
+        }
+    }
+    if (selfTalk != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { },
+            title = { Text("先对自己说一句", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Text(selfTalk!!.text, fontSize = 15.sp)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { selfTalk = null },
+                    enabled = selfTalkLeft <= 0
+                ) {
+                    Text(
+                        if (selfTalkLeft > 0) "等 $selfTalkLeft 秒" else "开始做题",
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        )
+    }
     // 输入内容随改随存：退出重进时用户已选的选项/输入不丢
     LaunchedEffect(userAnswer) { lockState.challengeInput = userAnswer }
     // 出题后用已配置的 AI 校验难度/学段：不通过就重筛（最多 3 次），之后一律放行（不卡答题）
@@ -146,6 +189,20 @@ fun UnlockChallengeScreen(
     /** 答错 / 超时统一处理：计数，次数用完则进入冷却。 */
     fun onWrong(msg: String) {
         generator.easeDifficulty = true
+        // 记错题（三位数加法验证题不在此处，不会进来）
+        runCatching {
+            com.focusguard.app.data.MistakeStore(context).add(
+                com.focusguard.app.data.MistakeRecord(
+                    question = currentQuestion.question,
+                    options = currentQuestion.options,
+                    answer = currentQuestion.answer,
+                    myAnswer = userAnswer,
+                    explanation = currentQuestion.explanation.ifBlank { aiExplanation.orEmpty() },
+                    subject = currentQuestion.subject,
+                    kind = currentQuestion.kind
+                )
+            )
+        }
         val enteredCooldown = lockState.recordWrongAnswer()
         freeWrongLeft = lockState.freeWrongLeft
         feedbackMessage = msg

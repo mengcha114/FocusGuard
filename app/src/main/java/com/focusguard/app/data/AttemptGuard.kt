@@ -31,10 +31,10 @@ class AttemptGuard internal constructor(
         private const val PREFS = "focus_guard_attempt_guard"
 
         /** 连续答错多少次进入冷却。 */
-        const val MAX_WRONG = 2
+        const val MAX_WRONG = 5
 
         /** 冷却时长。 */
-        const val COOLDOWN_MS = 5 * 60_000L
+        const val COOLDOWN_MS = 60_000L
 
         /** 每个会话「换一题」次数上限。 */
         const val MAX_REFRESH = 5

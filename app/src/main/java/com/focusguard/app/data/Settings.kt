@@ -426,6 +426,11 @@ gacha
         get() = prefs.getBoolean(KEY_AI_ALERT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AI_ALERT_ENABLED, value).apply()
 
+    /** 答题前显示「自勉句」：默认开。 */
+    var selfTalkEnabled: Boolean
+        get() = prefs.getBoolean("self_talk_enabled", true)
+        set(value) = prefs.edit().putBoolean("self_talk_enabled", value).apply()
+
     /**
      * 答题难度：0=默认(按解锁强度自动)，1=简单，2=中等，3=较难。
      * 用户可以调低做题难度，不必被强制出难题。

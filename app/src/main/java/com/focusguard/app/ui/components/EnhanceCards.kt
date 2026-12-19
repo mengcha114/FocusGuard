@@ -349,7 +349,7 @@ fun LockHardeningCard() {
             com.focusguard.app.ui.components.VerifyDialog(
                 title = "关闭防破解开关需要先答题",
                 description = "这些开关是锁机期间的防线，关闭属于放宽限制。本题由应用本地题库按你的年级" +
-                    "出题，与 AI 无关；答错立即换题，错 2 次要等 5 分钟。",
+                    "出题，与 AI 无关；答错立即换题，错 5 次要等 1 分钟。",
                 confirmText = "验证并关闭",
                 onPassed = {
                     val action = pendingSecurityOff
@@ -724,7 +724,7 @@ fun ShizukuStatusCard() {
                 description = "冻结是 AI 对话下达的（或你手动标过），解除需要先答对一道题。" +
                     "本题由应用本地题库按你的年级「" +
                     com.focusguard.app.data.GradeStore(context).effective.label +
-                    "」出题，与 AI 无关；答错立即换题，错 2 次要等 5 分钟。",
+                    "」出题，与 AI 无关；答错立即换题，错 5 次要等 1 分钟。",
                 confirmText = "验证并解冻",
                 onPassed = {
                     pendingUnfreezeAction = null

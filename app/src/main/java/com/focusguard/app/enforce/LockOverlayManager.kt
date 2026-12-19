@@ -402,6 +402,20 @@ object LockOverlayManager {
     /** 答错 / 超时统一处理：计数，必要时进入冷却，否则显示解析后换题。 */
     private fun onWrong(context: Context, lockState: LockState, session: ChallengeSession, msg: String) {
         generator(context).easeDifficulty = true
+        // 记错题（悬浮窗解题是主路径，必须也记）
+        runCatching {
+            com.focusguard.app.data.MistakeStore(context).add(
+                com.focusguard.app.data.MistakeRecord(
+                    question = session.question.question,
+                    options = session.question.options,
+                    answer = session.question.answer,
+                    myAnswer = session.input,
+                    explanation = session.question.explanation,
+                    subject = session.question.subject,
+                    kind = session.question.kind
+                )
+            )
+        }
         val cooldown = lockState.recordWrongAnswer()
         showFeedback(session, msg, isError = true)
         session.switching = true

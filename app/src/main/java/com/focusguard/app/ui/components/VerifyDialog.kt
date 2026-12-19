@@ -27,7 +27,7 @@ import kotlinx.coroutines.delay
 /**
  * 答题验证弹窗（设置放宽 / 停止守护 / 应用管控共用）。
  *
- * 规则由 [AttemptGuard]（SCOPE_VERIFY）统一：答错立即换题、连续错 2 次冷却 5 分钟、
+ * 规则由 [AttemptGuard]（SCOPE_VERIFY）统一：答错立即换题、连续错 5 次冷却 1 分钟、
  * 换一题最多 5 次。选择题显示 A/B/C/D 按钮，填空题显示输入框。
  * 内容区可滚动（长题干、横屏都能完整显示），按钮始终可见。
  */
@@ -43,7 +43,7 @@ fun VerifyDialog(
     val generator = remember { ChallengeGenerator(context) }
     val guard = remember { AttemptGuard(context, AttemptGuard.SCOPE_VERIFY) }
 
-    var question by remember { mutableStateOf<ChallengeQuestion>(generator.generate(2)) }
+    var question by remember { mutableStateOf(com.focusguard.app.challenge.SimpleArithmetic.next()) }
     var answer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
@@ -57,7 +57,7 @@ fun VerifyDialog(
     val cooling = cooldownSec > 0
 
     fun nextQuestion(excludeTopic: String? = question.kind) {
-        question = generator.generate(2, excludeTopic = excludeTopic)
+        question = com.focusguard.app.challenge.SimpleArithmetic.next()
         answer = ""
     }
 
@@ -81,13 +81,13 @@ fun VerifyDialog(
         feedbackIsError = true
         feedback = when {
             timeout && enteredCooldown ->
-                "超时且连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 5 分钟。正确答案：${question.answer}"
+                "超时且连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 1 分钟。正确答案：${question.answer}"
             timeout ->
-                "超时，算作答错，已换一题（再错 $wrongLeft 次需等待 5 分钟）。正确答案：${question.answer}"
+                "超时，算作答错，已换一题（再错 $wrongLeft 次需等待 1 分钟）。正确答案：${question.answer}"
             enteredCooldown ->
-                "连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 5 分钟。正确答案：${question.answer}"
+                "连续答错 ${AttemptGuard.MAX_WRONG} 次，需等待 1 分钟。正确答案：${question.answer}"
             else ->
-                "回答错误，已换一题（再错 $wrongLeft 次需等待 5 分钟）。上题答案：${question.answer}"
+                "回答错误，已换一题（再错 $wrongLeft 次需等待 1 分钟）。上题答案：${question.answer}"
         }
         cooldownSec = guard.cooldownSeconds
         // 答错立即换题，杜绝同一道题反复试到蒙对

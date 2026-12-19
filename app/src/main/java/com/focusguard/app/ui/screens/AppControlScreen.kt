@@ -229,7 +229,7 @@ fun AppControlScreen() {
                 com.focusguard.app.ui.components.VerifyDialog(
                     title = "批量修改管控需要先答题",
                     description = "应用管控规则改了就等于放行/收紧这些应用，需要先答对一道题。" +
-                        "本题由应用本地题库按你的年级出题，与 AI 无关；答错立即换题，错 2 次要等 5 分钟。",
+                        "本题由应用本地题库按你的年级出题，与 AI 无关；答错立即换题，错 5 次要等 1 分钟。",
                     confirmText = "验证并应用",
                     onPassed = {
                         showBatchVerify = false
@@ -896,7 +896,7 @@ private fun AppEditSheet(
             }
         }
 
-        // ── 修改规则答题验证对话框（答错即换题、错 2 次冷却 5 分钟、换题 5 次） ──
+        // ── 修改规则答题验证对话框（答错即换题、错 5 次冷却 1 分钟、换题 5 次） ──
         if (showVerify) {
             com.focusguard.app.ui.components.VerifyDialog(
                 title = "修改规则需先答题",
