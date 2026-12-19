@@ -7,6 +7,13 @@ name: Build APK
 permissions:
   contents: write
 
+# 同一个分支只保留最新一次构建：
+# 否则旧提交的构建若晚完成，会把 ci-latest 覆盖回旧版本
+# （实际发生过：3.12.92 先完成，随后 3.12.91 完成把它盖掉了）。
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, 'fix/**', 'feat/**']
