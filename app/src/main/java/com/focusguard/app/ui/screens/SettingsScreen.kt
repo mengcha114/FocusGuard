@@ -676,6 +676,27 @@ fun SettingsScreen(
         if (com.focusguard.app.challenge.ChallengeMode.needsGrade()) {
             SettingsSection(title = "答题年级", icon = Icons.Default.School) {
                 com.focusguard.app.ui.components.GradeSettingCard()
+                var challengeDiff by remember { mutableIntStateOf(settings.challengeDifficulty) }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "答题难度",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "默认", 1 to "简单", 2 to "中等", 3 to "较难").forEach { (v, label) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = challengeDiff == v,
+                            onClick = {
+                                challengeDiff = v
+                                settings.challengeDifficulty = v
+                            },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
             }
 
             SettingsSection(

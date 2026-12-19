@@ -426,6 +426,14 @@ gacha
         get() = prefs.getBoolean(KEY_AI_ALERT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AI_ALERT_ENABLED, value).apply()
 
+    /**
+     * 答题难度：0=默认(按解锁强度自动)，1=简单，2=中等，3=较难。
+     * 用户可以调低做题难度，不必被强制出难题。
+     */
+    var challengeDifficulty: Int
+        get() = prefs.getInt("challenge_difficulty", 0).coerceIn(0, 3)
+        set(value) = prefs.edit().putInt("challenge_difficulty", value.coerceIn(0, 3)).apply()
+
     /** 提醒到锁机的宽限秒数（0 = 立即锁机）。默认 15 秒。 */
     var aiAlertDelaySeconds: Int
         get() = prefs.getInt(KEY_AI_ALERT_DELAY_SECONDS, 15)

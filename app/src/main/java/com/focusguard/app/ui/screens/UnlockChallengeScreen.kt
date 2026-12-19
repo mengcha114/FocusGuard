@@ -57,7 +57,13 @@ fun UnlockChallengeScreen(
 
     val targetCorrectCount = remember { requiredCorrect.coerceAtLeast(1) }
     // 题数越多，单题难度越高：1 题=中等，>=3 题=困难
-    val difficulty = remember { if (targetCorrectCount >= 3) 3 else 2 }
+    // 难度：手动设置为准（可调低）；未设置时按解锁强度自动（连对 5 题 = 3，其余 = 2）
+    val difficulty = remember {
+        val manual = runCatching {
+            com.focusguard.app.data.Settings(context).challengeDifficulty
+        }.getOrDefault(0)
+        if (manual in 1..3) manual else if (targetCorrectCount >= 3) 3 else 2
+    }
 
     // 换题计数持久化在 LockState：退出答题页重进不重置（锁机结束才归零）
     val lockState = remember { com.focusguard.app.data.LockState(context) }
