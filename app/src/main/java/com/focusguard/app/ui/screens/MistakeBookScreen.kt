@@ -88,7 +88,8 @@ fun MistakeBookScreen(onBack: () -> Unit) {
 
         items.forEachIndexed { i, r ->
             val expanded = open == i
-            val shape = RoundedCornerShape(12.dp)
+            // 圆角跟随 设置→外观 里的「圆角」滑杆（之前写死 12dp，和其它卡片不一致）
+            val shape = com.focusguard.app.ui.theme.appCardShape()
             val cardModifier = if (isGlassActive()) {
                 Modifier
                     .fillMaxWidth()

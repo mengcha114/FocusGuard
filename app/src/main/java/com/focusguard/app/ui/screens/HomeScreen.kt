@@ -293,7 +293,8 @@ private fun Modifier.pressScaleCompat(
 ): Modifier = this.pressScale(interaction)
 
 @Composable
-private fun Modifier.inkCardCompat(): Modifier = this.inkCard(corner = 20.dp)
+// 不传 corner：跟随「外观 → 圆角」滑杆（之前写死 20dp，改了设置主页没反应）
+private fun Modifier.inkCardCompat(): Modifier = this.inkCard()
 
 /**
  * 入场编排：按序号错开 40ms 淡入 + 上移 16dp（只播放一次，系统关闭动画时直接显示）。

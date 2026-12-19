@@ -48,7 +48,7 @@ fun FxSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .inkCard(corner = 20.dp)
+            .inkCard() // 跟随 设置→外观 的圆角滑杆（原来写死 20dp）
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

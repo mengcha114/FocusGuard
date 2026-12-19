@@ -819,7 +819,6 @@ private fun AppEditSheet(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
             )
 
-            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("悬浮窗豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
