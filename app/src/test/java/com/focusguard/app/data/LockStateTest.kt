@@ -229,15 +229,19 @@ class LockStateTest {
     // ── 答错冷却 ──
 
     @Test
-    fun cooldownStartsAfterTwoConsecutiveWrongAnswers() {
+    fun cooldownStartsAfterMaxWrongAnswers() {
         state.startLock(60, "PLAIN", 1)
-        assertFalse(state.recordWrongAnswer())
-        assertEquals(1, state.freeWrongLeft)
+        // 规则已放宽：累计 FREE_WRONG_ANSWERS 次答错才进入冷却
+        repeat(LockState.FREE_WRONG_ANSWERS - 1) {
+            assertFalse(state.recordWrongAnswer())
+            assertFalse(state.isInCooldown)
+        }
         assertTrue(state.recordWrongAnswer())
         assertTrue(state.isInCooldown)
-        clock.advance(4 * min)
+        val cooldownLeft = LockState.WRONG_COOLDOWN_MS - 1000
+        clock.advance(cooldownLeft)
         assertTrue(state.isInCooldown)
-        clock.advance(min + 1000)
+        clock.advance(2000)
         assertFalse(state.isInCooldown)
         assertEquals(LockState.FREE_WRONG_ANSWERS, state.freeWrongLeft)
     }

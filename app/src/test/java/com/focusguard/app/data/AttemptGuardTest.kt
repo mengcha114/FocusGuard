@@ -11,22 +11,27 @@ class AttemptGuardTest {
     private fun guard(scope: String = AttemptGuard.SCOPE_VERIFY) = AttemptGuard(prefs, clock, scope)
     private val min = 60_000L
 
-    @Test fun twoWrongEntersFiveMinuteCooldown() {
+    @Test fun maxWrongEntersCooldown() {
         val g = guard()
-        assertFalse(g.recordWrong()); assertEquals(1, g.wrongLeft)
+        // 规则已放宽：累计 MAX_WRONG 次才进冷却（原来 2 次），冷却时长用 COOLDOWN_MS
+        repeat(AttemptGuard.MAX_WRONG - 1) {
+            assertFalse(g.recordWrong())
+            assertFalse(g.isInCooldown)
+        }
         assertTrue(g.recordWrong()); assertTrue(g.isInCooldown)
-        clock.advance(5 * min - 1000); assertTrue(g.isInCooldown)
-        clock.advance(2000); assertFalse(g.isInCooldown); assertEquals(2, g.wrongLeft)
+        clock.advance(AttemptGuard.COOLDOWN_MS - 1000); assertTrue(g.isInCooldown)
+        clock.advance(2000); assertFalse(g.isInCooldown)
+        assertEquals(AttemptGuard.MAX_WRONG, g.wrongLeft)
     }
 
     @Test fun cooldownSurvivesReopenAndWallClockChange() {
-        guard().apply { recordWrong(); recordWrong() }
+        guard().apply { repeat(AttemptGuard.MAX_WRONG) { recordWrong() } }
         clock.wallMs += 24 * 60 * min
         assertTrue(guard().isInCooldown)
     }
 
     @Test fun cooldownRestartsAfterReboot() {
-        guard().apply { recordWrong(); recordWrong() }
+        guard().apply { repeat(AttemptGuard.MAX_WRONG) { recordWrong() } }
         clock.reboot(offMs = min)
         assertEquals(AttemptGuard.COOLDOWN_MS, guard().cooldownRemainingMs)
     }
@@ -39,7 +44,7 @@ class AttemptGuardTest {
     }
 
     @Test fun noRefreshDuringCooldown() {
-        val g = guard(); g.recordWrong(); g.recordWrong()
+        val g = guard(); repeat(AttemptGuard.MAX_WRONG) { g.recordWrong() }
         assertFalse(g.tryRefresh())
     }
 
@@ -49,7 +54,7 @@ class AttemptGuardTest {
     }
 
     @Test fun scopesAreIndependent() {
-        guard(AttemptGuard.SCOPE_LOCK).apply { recordWrong(); recordWrong() }
+        guard(AttemptGuard.SCOPE_LOCK).apply { repeat(AttemptGuard.MAX_WRONG) { recordWrong() } }
         assertFalse(guard(AttemptGuard.SCOPE_VERIFY).isInCooldown)
     }
 }
