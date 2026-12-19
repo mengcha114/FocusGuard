@@ -398,7 +398,7 @@ private fun BatchEditSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
             // ── 固定头部 ─────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -771,7 +771,7 @@ private fun AppEditSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
             // ── 固定头部 ─────────────────────────────
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Text(
