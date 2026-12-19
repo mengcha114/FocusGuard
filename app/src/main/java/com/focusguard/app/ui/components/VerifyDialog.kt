@@ -37,13 +37,19 @@ fun VerifyDialog(
     description: String,
     confirmText: String,
     onPassed: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    /** true=出难题（题库）；false=三位数加法（设置/管控等轻量操作） */
+    hard: Boolean = false
 ) {
     val context = LocalContext.current
     val generator = remember { ChallengeGenerator(context) }
     val guard = remember { AttemptGuard(context, AttemptGuard.SCOPE_VERIFY) }
 
-    var question by remember { mutableStateOf(com.focusguard.app.challenge.SimpleArithmetic.next()) }
+    fun makeQuestion(excludeTopic: String? = null): ChallengeQuestion =
+        if (hard) generator.generate(2, excludeTopic = excludeTopic)
+        else com.focusguard.app.challenge.SimpleArithmetic.next()
+
+    var question by remember { mutableStateOf(makeQuestion()) }
     var answer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
@@ -57,7 +63,7 @@ fun VerifyDialog(
     val cooling = cooldownSec > 0
 
     fun nextQuestion(excludeTopic: String? = question.kind) {
-        question = com.focusguard.app.challenge.SimpleArithmetic.next()
+        question = makeQuestion(excludeTopic)
         answer = ""
     }
 

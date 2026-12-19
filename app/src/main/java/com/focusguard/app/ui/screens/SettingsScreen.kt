@@ -1668,6 +1668,7 @@ fun SettingsScreen(
         if (showVerifyDialog) {
             com.focusguard.app.ui.components.VerifyDialog(
                 title = "放宽限制需先答题",
+                    hard = true,
                 description = "你正在放宽限制，请先答对一道题。",
                 confirmText = "验证并保存",
                 onPassed = {

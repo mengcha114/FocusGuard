@@ -219,6 +219,7 @@ fun ScheduledLockSection(locked: Boolean) {
     pendingLoosen?.let { apply ->
         VerifyDialog(
             title = "放宽定时锁机需要先答题",
+                    hard = true,
             description = "关闭、删除、或把计划改小（锁得更短/强度更低/天数更少）都属于放宽限制。本题由应用本地题库按你的年级出题，与 AI 无关；" +
                 "答错立即换题，错 5 次要等 1 分钟。",
             confirmText = "验证并放宽",

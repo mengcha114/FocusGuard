@@ -919,6 +919,7 @@ class MainActivity : ComponentActivity() {
             if (showStopVerify) {
                 com.focusguard.app.ui.components.VerifyDialog(
                     title = "停止守护需先答题",
+                    hard = true,
                     description = "为防止守护被随意停止，请先答对一道题。",
                     confirmText = "验证并停止",
                     onPassed = {

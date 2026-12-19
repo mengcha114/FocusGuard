@@ -655,6 +655,7 @@ fun AiChatScreen() {
     pendingVerify?.let { pending ->
         com.focusguard.app.ui.components.VerifyDialog(
             title = "放宽限制需先答题",
+                    hard = true,
             description = pending.description +
                 "（本题由应用本地题库按你的年级「" +
                 com.focusguard.app.data.GradeStore(context).effective.label +
