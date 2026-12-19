@@ -46,10 +46,26 @@ fun VerifyDialog(
     val guard = remember { AttemptGuard(context, AttemptGuard.SCOPE_VERIFY) }
 
     fun makeQuestion(excludeTopic: String? = null): ChallengeQuestion =
-        if (hard) generator.generate(2, excludeTopic = excludeTopic)
-        else com.focusguard.app.challenge.SimpleArithmetic.next()
+        if (hard) {
+            // 尊重「设置 → 答题年级 → 答题难度」（0=默认时用 2）
+            val globalDiff = runCatching {
+                com.focusguard.app.data.Settings(context).challengeDifficulty
+            }.getOrDefault(0).let { if (it in 1..3) it else 2 }
+            generator.generate(globalDiff, excludeTopic = excludeTopic)
+        } else {
+            com.focusguard.app.challenge.SimpleArithmetic.next()
+        }
 
-    var question by remember { mutableStateOf(makeQuestion()) }
+    // 退出重进还是同一题（原来只存在 remember 里，关掉就换题）
+    var question by remember {
+        mutableStateOf(
+            com.focusguard.app.data.VerifyQuestionStore.load(context, hard) ?: makeQuestion()
+        )
+    }
+    // 题目变化时落盘（首次生成 / 换题 / 冷却后换题都会走到）
+    LaunchedEffect(question) {
+        com.focusguard.app.data.VerifyQuestionStore.save(context, hard, question)
+    }
     var answer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
@@ -95,6 +111,10 @@ fun VerifyDialog(
             else ->
                 "回答错误，已换一题（再错 $wrongLeft 次需等待 1 分钟）。上题答案：${question.answer}"
         }
+        // 补上解析（之前只有正确答案，没有解析）
+        if (question.explanation.isNotBlank()) {
+            feedback = (feedback ?: "") + "\n解析：" + question.explanation
+        }
         cooldownSec = guard.cooldownSeconds
         // 答错立即换题，杜绝同一道题反复试到蒙对
         nextQuestion()
@@ -109,6 +129,7 @@ fun VerifyDialog(
             passed = true
             guard.recordCorrect()
             guard.resetSession()
+            com.focusguard.app.data.VerifyQuestionStore.clear(context, hard)
             onPassed()
             return
         }
