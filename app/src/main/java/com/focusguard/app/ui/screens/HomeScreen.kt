@@ -40,7 +40,9 @@ fun HomeScreen(
     onStartGuard: () -> Unit,
     onStopGuard: () -> Unit,
     onTestDetection: () -> Unit,
-    onOpenMemo: () -> Unit
+    onOpenMemo: () -> Unit,
+    onOpenFaq: () -> Unit = {},
+    onOpenMistakes: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val logStore = remember { LogStore(context) }
@@ -63,18 +65,24 @@ fun HomeScreen(
     ) {
         item {
             StaggerIn(0) {
-                Column {
-                    Text(
-                        text = greeting(),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "专注卫士",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = greeting(),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "专注卫士",
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    // 常见问题：主页右上角
+                    TextButton(onClick = onOpenFaq) {
+                        Text("常见问题", fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -148,6 +156,34 @@ fun HomeScreen(
         }
 
         item { StaggerIn(4) { MemoCard(onOpenMemo = onOpenMemo) } }
+
+        // 错题本：仅学段版有题库；通用版用的是程序生成的算术题，没有错题本
+        if (com.focusguard.app.challenge.ChallengeMode.needsGrade()) {
+            item {
+                StaggerIn(5) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(Modifier.inkCardCompat())
+                            
+                            .clickable { onOpenMistakes() }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Book,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("错题本", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.weight(1f))
+                        Text("查看错题与解析", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
 
         item {
             StaggerIn(5) {

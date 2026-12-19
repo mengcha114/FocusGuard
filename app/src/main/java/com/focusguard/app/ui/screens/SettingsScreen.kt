@@ -986,6 +986,31 @@ fun SettingsScreen(
                     .heightIn(min = 90.dp),
                 shape = RoundedCornerShape(12.dp)
             )
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "自勉句",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "与“锁机箴言”的区别：锁机箴言是锁机页上显示的话；自勉句是开始答题前随机出现一句，需要等几秒才能点确认，也可以另外设置。",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { subScreen = "self_talk" },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            ) {
+                Text("设置自勉句", fontSize = 15.sp)
+            }
         }
 
         // ═══════ 分组四：系统与调试 ═══════
@@ -1091,30 +1116,6 @@ fun SettingsScreen(
                     }
                 )
             }
-        }
-
-        // ── 学习与帮助 ────────────────────────────────────────────
-        SettingsSection(
-            title = "学习与帮助",
-            icon = Icons.Default.School,
-            defaultExpanded = false,
-            summary = "错题本 / 自勉句 / 常见问题"
-        ) {
-            val dash = Modifier.fillMaxWidth()
-            Button(onClick = { subScreen = "mistakes" }, modifier = dash,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
-            ) { Text("错题本", fontSize = 15.sp) }
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { subScreen = "self_talk" }, modifier = dash,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
-            ) { Text("自勉句", fontSize = 15.sp) }
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { subScreen = "faq" }, modifier = dash,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
-            ) { Text("常见问题", fontSize = 15.sp) }
         }
 
         // ── 调试与导出 ────────────────────────────────────────────

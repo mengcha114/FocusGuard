@@ -864,8 +864,16 @@ class MainActivity : ComponentActivity() {
                                     onStartGuard = { startGuard() },
                                     onStopGuard = { requestStopGuard() },
                                     onTestDetection = { testDetection() },
-                                    onOpenMemo = { navController.navigate("memo") }
+                                    onOpenMemo = { navController.navigate("memo") },
+                                    onOpenFaq = { navController.navigate("faq") },
+                                    onOpenMistakes = { navController.navigate("mistakes") }
                                 )
+                            }
+                            composable("faq") {
+                                com.focusguard.app.ui.screens.FaqScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable("mistakes") {
+                                com.focusguard.app.ui.screens.MistakeBookScreen(onBack = { navController.popBackStack() })
                             }
                             composable("memo") {
                                 com.focusguard.app.ui.screens.MemoScreen(
