@@ -637,13 +637,36 @@ private fun AppEditSheet(
     val initialMax = remember { existingRule?.hardBlockMinutes?.toString() ?: "" }
     var allowMinutes by remember { mutableStateOf(initialAllow) }
     var maxMinutes by remember { mutableStateOf(initialMax) }
+    // 逐应用的豁免开关（与设置里的两份白名单是同一份数据）
+    val settingsForExempt = remember { com.focusguard.app.data.Settings(context) }
+    val initialOverlayExempt = remember {
+        app.packageName in settingsForExempt.overlayWhitelist
+    }
+    val initialFreezeExempt = remember {
+        app.packageName in settingsForExempt.freezeWhitelist
+    }
+    var overlayExempt by remember { mutableStateOf(initialOverlayExempt) }
+    var freezeExempt by remember { mutableStateOf(initialFreezeExempt) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    // 把本应用的豁免勾选写回两份白名单
+    fun writeExempt(s: com.focusguard.app.data.Settings) {
+        val pkg = app.packageName
+        val ov = s.overlayWhitelist.toMutableSet()
+        if (overlayExempt) ov.add(pkg) else ov.remove(pkg)
+        s.setOverlayWhitelist(ov)
+        val fz = s.freezeWhitelist.toMutableSet()
+        if (freezeExempt) fz.add(pkg) else fz.remove(pkg)
+        s.setFreezeWhitelist(fz)
+    }
 
     // 是否有未保存的更改：任一字段与初始值不同即为"脏"。
     // 无更改 → 保存按钮灰色（禁用感）；有更改 → 亮色可保存；改回原值自动恢复灰色。
     val isDirty = selectedCategory != initialCategory ||
         allowMinutes != initialAllow ||
-        maxMinutes != initialMax
+        maxMinutes != initialMax ||
+        overlayExempt != initialOverlayExempt ||
+        freezeExempt != initialFreezeExempt
 
     // 防篡改答题验证（首次免费，之后每次保存规则都要答题）
     var showVerify by remember { mutableStateOf(false) }
@@ -675,6 +698,37 @@ private fun AppEditSheet(
 
             // ── 应用类型 ──────────────────────────────
             Text("应用类型", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("悬浮窗豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "锁机时允许它弹出悬浮窗（不被遮盖/冻结）",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = overlayExempt,
+                    onCheckedChange = { overlayExempt = it }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("冻结豁免", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "锁机与 AI 执法都不会冻结它（如系统「主题中心」）",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = freezeExempt,
+                    onCheckedChange = { freezeExempt = it }
+                )
+            }
             val options = listOf(
                 null to "自动识别",
                 AppCategory.GAME to "游戏",
@@ -818,6 +872,8 @@ private fun AppEditSheet(
                                 } else null
                                 // 防篡改：首次配置免费，之后每次保存需答题验证
                                 val settings = com.focusguard.app.data.Settings(context)
+                                // 豁免名单即时写入（与规则一起保存）
+                                writeExempt(settings)
                                 if (settings.settingsEditCount > 0) {
                                     pendingRule = rule
                                     showVerify = true
@@ -850,6 +906,7 @@ private fun AppEditSheet(
                     com.focusguard.app.data.Settings(context).settingsEditCount =
                         com.focusguard.app.data.Settings(context).settingsEditCount + 1
                     showVerify = false
+                    writeExempt(com.focusguard.app.data.Settings(context))
                     onSaved(selectedCategory, pendingRule)
                 },
                 onCancel = { showVerify = false }
