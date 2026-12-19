@@ -129,6 +129,16 @@ fun SettingsScreen(
     // 之前点开就退出（疑似 Activity 启动/生命周期问题，且拿不到堆栈），
     // 内联在设置页里渲染可以完全绕开这条路径，同时天然继承当前主题。
     var showPermissions by remember { mutableStateOf(false) }
+    // 三个子页面（错题本 / 自勉句 / 常见问题）沿用权限页的内联渲染方式
+    var subScreen by remember { mutableStateOf("") }
+    if (subScreen.isNotEmpty()) {
+        when (subScreen) {
+            "mistakes" -> com.focusguard.app.ui.screens.MistakeBookScreen(onBack = { subScreen = "" })
+            "self_talk" -> com.focusguard.app.ui.screens.SelfTalkScreen(onBack = { subScreen = "" })
+            "faq" -> com.focusguard.app.ui.screens.FaqScreen(onBack = { subScreen = "" })
+        }
+        return
+    }
     if (showPermissions) {
         // 直接用项目**原有**的权限页：它带 ON_RESUME 自动刷新、PermissionChecker
         // 的双重判定，以及录屏/设备管理员等完整授权项。之前我另写了一份，
@@ -1081,6 +1091,30 @@ fun SettingsScreen(
                     }
                 )
             }
+        }
+
+        // ── 学习与帮助 ────────────────────────────────────────────
+        SettingsSection(
+            title = "学习与帮助",
+            icon = Icons.Default.School,
+            defaultExpanded = false,
+            summary = "错题本 / 自勉句 / 常见问题"
+        ) {
+            val dash = Modifier.fillMaxWidth()
+            Button(onClick = { subScreen = "mistakes" }, modifier = dash,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            ) { Text("错题本", fontSize = 15.sp) }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { subScreen = "self_talk" }, modifier = dash,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            ) { Text("自勉句", fontSize = 15.sp) }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { subScreen = "faq" }, modifier = dash,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            ) { Text("常见问题", fontSize = 15.sp) }
         }
 
         // ── 调试与导出 ────────────────────────────────────────────
