@@ -393,8 +393,12 @@ private fun BatchEditSheet(
         onApply(selectedCategory, trigger, hard, false)
     }
 
+    // 打开即全展开，避免「半展开 → 自动弹到全高」闪一下
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val maxBodyHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.6f).dp
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
@@ -429,7 +433,8 @@ private fun BatchEditSheet(
             // ── 中部：可滚动 ─────────────────────────
             Column(
                 modifier = Modifier
-                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .heightIn(max = maxBodyHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(top = 14.dp, bottom = 8.dp),
@@ -766,8 +771,12 @@ private fun AppEditSheet(
         }
     }
 
+    // 打开即全展开，避免「半展开 → 自动弹到全高」闪一下
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val maxBodyHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.6f).dp
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
@@ -792,7 +801,8 @@ private fun AppEditSheet(
             // ── 中部：可滚动 ─────────────────────────
             Column(
                 modifier = Modifier
-                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .heightIn(max = maxBodyHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(top = 14.dp, bottom = 8.dp),

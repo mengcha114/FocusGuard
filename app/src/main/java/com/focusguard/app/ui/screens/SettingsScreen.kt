@@ -987,29 +987,25 @@ fun SettingsScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "自勉句",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "与“锁机箴言”的区别：锁机箴言是锁机页上显示的话；自勉句是开始答题前随机出现一句，需要等几秒才能点确认，也可以另外设置。",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = { subScreen = "self_talk" },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { subScreen = "self_talk" }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("设置自勉句", fontSize = 15.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("自勉句", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                    Text(
+                        "答题前随机一句 · 可设等待秒数",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        maxLines = 1
+                    )
+                }
+                Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
 
@@ -1026,32 +1022,47 @@ fun SettingsScreen(
             var freezeCount by remember { mutableStateOf(settings.freezeWhitelist.size) }
             var count by remember { mutableStateOf(settings.overlayWhitelist.size) }
             SettingsSection(
-                title = "悬浮窗豁免",
+                title = "应用豁免",
                 icon = Icons.Default.Shield,
                 defaultExpanded = false,
-                summary = "锁机期间允许弹悬浮窗的应用（修改需答题）"
+                summary = "悬浮窗 $count · 冻结 $freezeCount"
             ) {
-                Text(
-                    "锁机期间，盖在锁机页上方的应用会被立即冻结。若某些应用必须保留悬浮窗，可加入豁免；放宽约束需要先答题。",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "当前豁免 $count 个应用",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { verifyOpen = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { verifyOpen = true }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("管理豁免应用", fontSize = 15.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text("悬浮窗豁免", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                        Text(
+                            "锁机时允许弹出悬浮窗 · 当前 $count 个",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            maxLines = 1
+                        )
+                    }
+                    Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { freezeVerifyOpen = true }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("冻结豁免", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                        Text(
+                            "锁机与 AI 执法都不冻结 · 当前 $freezeCount 个",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            maxLines = 1
+                        )
+                    }
+                    Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
             if (verifyOpen) {
@@ -1078,22 +1089,6 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "当前冻结豁免 $freezeCount 个应用",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.tertiary
-            )
-            Button(
-                onClick = { freezeVerifyOpen = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = com.focusguard.app.ui.theme.cardContainer())
-            ) {
-                Icon(Icons.Default.Shield, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("管理冻结豁免应用", fontSize = 15.sp)
-            }
             if (freezeVerifyOpen) {
                 com.focusguard.app.ui.components.VerifyDialog(
                     title = "修改冻结豁免需要答题",
@@ -1398,6 +1393,9 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // 底部留白：避开悬浮底部导航（之前最后一项被导航栏压住）
+        Spacer(Modifier.height(96.dp))
 
         // ── 自动保存 ─────────────────────────────────────────────
         // 任一设置变化即持久化，无需手动点保存（onChange 即生效）。
@@ -1842,7 +1840,8 @@ fun SettingsSection(
     )
 
     val glassOn = com.focusguard.app.ui.theme.isGlassActive()
-    val cardShape = RoundedCornerShape(12.dp)
+    // 圆角跟随「外观 → 圆角」设置（之前写死 12dp，改了滑杆没反应）
+    val cardShape = com.focusguard.app.ui.theme.appCardShape()
     Card(
         modifier = Modifier
             .fillMaxWidth()
