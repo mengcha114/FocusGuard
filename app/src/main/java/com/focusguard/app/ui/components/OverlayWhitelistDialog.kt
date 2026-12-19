@@ -34,7 +34,7 @@ fun OverlayWhitelistDialog(
     onDismiss: () -> Unit,
     onConfirm: (Set<String>) -> Unit,
     title: String = "悬浮窗豁免",
-    description: String = description
+    description: String = "锁机期间盖在锁机页上方的应用会被立即冻结。勾选的应用不参与冻结，仍可弹出悬浮窗。"
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var all by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
