@@ -263,6 +263,33 @@ class MonitorService : Service() {
     private var lastHardBlockPkg = ""
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    /** 检测单飞：同一时刻只跑一个检测（AI 慢或排队时不会在循环里越积越多）。 */
+    private val detectionInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** 检测完成后自增；巡检循环发现变化会重算下次检测时间（AI 结果能提前重排）。 */
+    @Volatile
+    private var rescheduleToken = 0
+
+    /**
+     * 异步触发一次检测：不再在 15s 巡检循环里同步等待 AI。
+     * AI 被限流/超时/429 暂停时，原来的同步写法会把整个循环拖住。
+     */
+    private fun launchDetection(manualTest: Boolean) {
+        if (!detectionInFlight.compareAndSet(false, true)) {
+            if (manualTest) Log.d(TAG, "检测正在进行中，跳过本次手动检测")
+            return
+        }
+        serviceScope.launch {
+            try {
+                runCatching { performDetection(isManualTest = manualTest) }
+                    .onFailure { Log.w(TAG, "检测失败：${it.message}") }
+            } finally {
+                detectionInFlight.set(false)
+                rescheduleToken++
+            }
+        }
+    }
     private var monitorJob: Job? = null
     private var consecutiveViolations = 0
     /** 5 分钟滚动窗（按包名），替换「连续 2 次」计数；非违规不清零。 */
@@ -399,7 +426,7 @@ class MonitorService : Service() {
                 settings.guardEnabled = false
                 stopMonitoring()
             }
-            ACTION_TEST -> serviceScope.launch { performDetection(isManualTest = true) }
+            ACTION_TEST -> launchDetection(manualTest = true)
             // 自愈：检测循环意外停止但投影仍有效 → 重启循环
             ACTION_RESURRECT -> {
                 Log.d(TAG, "收到复活指令（循环是否存活=${monitorJob?.isActive == true}）")
@@ -470,10 +497,7 @@ class MonitorService : Service() {
         pendingForegroundJob?.cancel()
         pendingForegroundJob = serviceScope.launch {
             delay(FOREGROUND_QUICK_DELAY_MS)
-            if (pipeline != null) {
-                runCatching { performDetection(isManualTest = false) }
-                    .onFailure { Log.w(TAG, "前台触发检测失败：${it.message}") }
-            }
+            if (pipeline != null) launchDetection(manualTest = false)
         }
     }
 
@@ -689,6 +713,7 @@ class MonitorService : Service() {
             // 使用时长闸门的检查频率必须比 AI 检测密得多，
             // 否则用户超限后还能继续用好几分钟才被拦下
             var msUntilNextDetection = currentDetectionDelayMs()
+            var seenRescheduleToken = rescheduleToken
 
             while (isActive) {
                 // 整个循环体加保护：任何环节抛异常（部分 ROM 的 queryUsageStats、
@@ -732,9 +757,15 @@ class MonitorService : Service() {
                     // 心跳：证明循环还活着（排查"守护开着但不检测"用）
                     lastTickAt = System.currentTimeMillis()
 
+                    // 检测（AI 结果）完成 → 立即按新风险重排下次检测，而不是等旧倒计时
+                    if (rescheduleToken != seenRescheduleToken) {
+                        seenRescheduleToken = rescheduleToken
+                        msUntilNextDetection = currentDetectionDelayMs()
+                    }
+
                     msUntilNextDetection -= USAGE_TICK_MS
                     if (msUntilNextDetection <= 0) {
-                        performDetection(isManualTest = false)
+                        launchDetection(manualTest = false)
                         lastDetectionAt = System.currentTimeMillis()
                         msUntilNextDetection = currentDetectionDelayMs()
                     }
@@ -1020,19 +1051,25 @@ class MonitorService : Service() {
         lastOutcome = outcome
         Log.d(TAG, "检测结果 ${outcome.classification} ${outcome.confidence} 来源=${outcome.source}")
 
-        val isViolation = outcome.classification == "ENTERTAINMENT" &&
-            outcome.confidence >= settings.confidenceThreshold
+        // 置信分档：≥阈值 1 票；0.60~阈值 半票（只加密采样，不提醒）；<0.60 不计票
+        val vote = when {
+            outcome.classification != "ENTERTAINMENT" -> 0.0
+            outcome.confidence >= settings.confidenceThreshold -> 1.0
+            outcome.confidence >= 0.6f -> 0.5
+            else -> 0.0
+        }
+        val needVotes = settings.consecutiveViolations.coerceAtLeast(1).toDouble()
 
         var action = "NONE"
-        if (isViolation) {
-            consecutiveViolations++
+        if (vote > 0.0) {
+            if (vote >= 1.0) consecutiveViolations++
             val pkgKey = outcome.packageName.ifBlank { "?" }
-            val hits = violationWindow.record(pkgKey, System.currentTimeMillis())
+            val hits = violationWindow.record(pkgKey, System.currentTimeMillis(), vote)
             runCatching {
                 getSharedPreferences("violation_window", MODE_PRIVATE).edit()
                     .putString("events", violationWindow.serialize()).apply()
             }
-            action = if (hits >= settings.consecutiveViolations.coerceAtLeast(1)) {
+            action = if (hits >= needVotes) {
                 consecutiveViolations = 0
                 violationWindow.clearPkg(pkgKey)
                 runCatching {
@@ -1045,8 +1082,8 @@ class MonitorService : Service() {
                 } else {
                     enforceWithAlert(outcome)
                 }
-            } else {
-                // 未达连续次数：只弹提醒，不锁机（提前给用户信号）
+            } else if (vote >= 1.0) {
+                // 未达票数：只弹提醒，不锁机（提前给用户信号）
                 if (settings.aiAlertEnabled) {
                     AlertNotifier.alertEntertainment(
                         context = this,
@@ -1058,6 +1095,10 @@ class MonitorService : Service() {
                 // 智能调度：每次提醒后间隔折半，尽快确认用户是否收手
                 smartScheduler?.onWarned()
                 "WARN"
+            } else {
+                // 半票：边界置信，不打扰用户，只加密采样
+                smartScheduler?.onWarned()
+                "SUSPECT"
             }
         } else if (outcome.source != DetectionSource.ERROR) {
             // 滚动窗：非违规不清零（原「连续计数」会被中性/隐私/错误清零，大间隔下永远凑不够）

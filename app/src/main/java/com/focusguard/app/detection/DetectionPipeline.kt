@@ -242,7 +242,7 @@ class DetectionPipeline(
                         "屏幕文字含娱乐特征（$label）"
                     }
                     return saved(
-                        DetectionOutcome(textVerdict, 0.8f, reason, DetectionSource.SCREEN_TEXT, pkg, label)
+                        DetectionOutcome(textVerdict, 0.65f, reason, DetectionSource.SCREEN_TEXT, pkg, label)
                     )
                 }
             }

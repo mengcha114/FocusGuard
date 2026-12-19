@@ -22,7 +22,7 @@ class DecisionCache(context: Context) {
         private const val TAG = "DecisionCache"
         private const val FILE_NAME = "decision_cache.json"
         private const val MAX_ENTRIES = 120
-        private const val DEFAULT_TTL_MS = 6 * 60 * 60 * 1000L // 6 小时
+        private const val DEFAULT_TTL_MS = 30 * 60 * 1000L // 30 分钟（原 6 小时：误判会被复用太久）
         private const val HASH_THRESHOLD = 5
     }
 

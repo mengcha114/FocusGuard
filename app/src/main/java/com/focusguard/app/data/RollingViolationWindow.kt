@@ -10,20 +10,23 @@ package com.focusguard.app.data
 class RollingViolationWindow(
     private val windowMs: Long = DEFAULT_WINDOW_MS
 ) {
-    private val events = ArrayList<Pair<String, Long>>()
+    private val events = ArrayList<Triple<String, Long, Double>>()
 
-    /** 记一次违规，返回该包在窗口内的票数。 */
+    /**
+     * 记一次违规，返回该包在窗口内的总票数。
+     * [weight]：1.0 = 置信达到阈值；0.5 = 边界置信（只加密采样，不提醒）。
+     */
     @Synchronized
-    fun record(pkg: String, nowMs: Long): Int {
-        events.add(pkg to nowMs)
+    fun record(pkg: String, nowMs: Long, weight: Double = 1.0): Double {
+        events.add(Triple(pkg, nowMs, weight))
         prune(nowMs)
-        return events.count { it.first == pkg }
+        return events.filter { it.first == pkg }.sumOf { it.third }
     }
 
     @Synchronized
-    fun count(pkg: String, nowMs: Long): Int {
+    fun count(pkg: String, nowMs: Long): Double {
         prune(nowMs)
-        return events.count { it.first == pkg }
+        return events.filter { it.first == pkg }.sumOf { it.third }
     }
 
     /** 执法后清掉该包的票，避免刚锁完马上又累计。 */
@@ -38,18 +41,18 @@ class RollingViolationWindow(
     }
 
     @Synchronized
-    fun serialize(): String = events.joinToString(";") { "${it.first}|${it.second}" }
+    fun serialize(): String = events.joinToString(";") { "${it.first}|${it.second}|${it.third}" }
 
     @Synchronized
     fun restore(raw: String) {
         events.clear()
         if (raw.isBlank()) return
         raw.split(';').forEach { seg ->
-            val i = seg.lastIndexOf('|')
-            if (i <= 0) return@forEach
-            val pkg = seg.substring(0, i)
-            val ts = seg.substring(i + 1).toLongOrNull() ?: return@forEach
-            events.add(pkg to ts)
+            val parts = seg.split('|')
+            if (parts.size < 2) return@forEach
+            val ts = parts[1].toLongOrNull() ?: return@forEach
+            val w = parts.getOrNull(2)?.toDoubleOrNull() ?: 1.0
+            events.add(Triple(parts[0], ts, w))
         }
     }
 
