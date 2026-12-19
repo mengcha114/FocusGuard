@@ -47,11 +47,9 @@ fun VerifyDialog(
 
     fun makeQuestion(excludeTopic: String? = null): ChallengeQuestion =
         if (hard) {
-            // 尊重「设置 → 答题年级 → 答题难度」（0=默认时用 2）
-            val globalDiff = runCatching {
-                com.focusguard.app.data.Settings(context).challengeDifficulty
-            }.getOrDefault(0).let { if (it in 1..3) it else 2 }
-            generator.generate(globalDiff, excludeTopic = excludeTopic)
+            // 验证「停止守护 / 放宽限制」这类操作必须答较难题：
+            // 固定难度 3，并且题库只抽 d=3 的题（不再混入简单题，也不受「答题难度」调低影响）
+            generator.generate(3, excludeTopic = excludeTopic, minDifficulty = 3)
         } else {
             com.focusguard.app.challenge.SimpleArithmetic.next()
         }

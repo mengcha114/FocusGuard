@@ -138,7 +138,7 @@ class ChallengeGenerator(context: Context? = null) {
         return src.random(r)
     }
 
-    fun generate(difficulty: Int = 2, numericOnly: Boolean = false, grade: GradeStore.Grade? = null, excludeTopic: String? = null): ChallengeQuestion {
+    fun generate(difficulty: Int = 2, numericOnly: Boolean = false, grade: GradeStore.Grade? = null, excludeTopic: String? = null, minDifficulty: Int = 0): ChallengeQuestion {
         val level = difficulty.coerceIn(1, 3)
         val effectiveGrade = grade ?: gradeStore?.effective ?: GradeStore.Grade.PRIMARY
         val stream = gradeStore?.stream ?: GradeStore.Stream.ALL
@@ -159,7 +159,11 @@ class ChallengeGenerator(context: Context? = null) {
         // ABCD 快捷按钮），而锁机主路径（悬浮窗）传的正是 numericOnly=true，
         // 早先这样拦会导致「题库永远不生效」。
         if (useBank) {
-            val pool = QuestionBank.find(appContext, effectiveGrade, stream, excludeTopic, if (easeDifficulty) 1 else 3)
+            var pool = QuestionBank.find(appContext, effectiveGrade, stream, excludeTopic, if (easeDifficulty) 1 else 3)
+            // 指定最低难度：结束守护这类「必须答较难题」的场景只从 d>=minDifficulty 里抽
+            if (minDifficulty > 0) {
+                pool = pool.filter { it.difficulty >= minDifficulty }
+            }
             pickBankItem(pool, recentFp)?.let { item ->
                 remember(item.topic, "bank|${item.question}")
                 val head = if (item.isMulti) "【${item.subject}·多选】" else "【${item.subject}】"
