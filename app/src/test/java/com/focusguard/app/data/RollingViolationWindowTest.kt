@@ -48,6 +48,6 @@ class RollingViolationWindowTest {
         val raw = w.serialize()
         val w2 = RollingViolationWindow(5 * 60_000L)
         w2.restore(raw)
-        assertEquals(1, w2.count("com.tiktok", 2_000))
+        assertEquals(1.0, w2.count("com.tiktok", 2_000), 0.0001)
     }
 }
