@@ -8,34 +8,62 @@ import android.util.Log
  * 外置 shell 看门狗（仅在 Shizuku 或 Root 可用时部署）。
  *
  * 每 10 秒轮询一次：把**本应用**从被停用 / 被挂起 / 被隐藏的状态救回来，
- * 并把无障碍组件补回、拉起锁机守护服务。用来对抗「能拿 shell 的破解工具」
- * （它们可能 `pm disable-user` / `pm suspend` / `pm hide` 我们的应用）。
+ * 把无障碍**真正绑定**回来（名单里有 ≠ 已绑定），并拉起锁机守护服务。
+ * 用来对抗「能拿 shell 的破解工具」（它们可能 `pm disable-user` / `pm suspend` /
+ * `pm hide` 我们的应用，或删除脚本、按路径杀进程）。
  *
  * 只操作本应用（pm enable/unsuspend/unhide com.focusguard.app），不碰任何其他 App。
- * 脚本放 /data/local/tmp/focusguard_wd（shell 可写），锁机结束时用 stop 文件停止。
+ * 脚本 + 备份放 /data/local/tmp/focusguard_wd（shell 可写），带 pid 文件，锁机结束用 stop 文件停止。
  */
 object GuardShellWatchdog {
 
     private const val TAG = "GuardShellWD"
     private const val DIR = "/data/local/tmp/focusguard_wd"
     private const val PKG = "com.focusguard.app"
-    private const val COMP = "com.focusguard.app/.access.GuardAccessibilityService"
+    private const val SHORT = "com.focusguard.app/.access.GuardAccessibilityService"
+    private const val FULL = "com.focusguard.app/com.focusguard.app.access.GuardAccessibilityService"
 
-    fun start(context: Context) {
-        runCatching {
+    /** 启动或校验重建。返回是否成功执行了 shell 命令（Shizuku/Root 均不可用时 false）。 */
+    fun start(context: Context): Boolean {
+        return runCatching {
             val script = buildScript()
             val b64 = Base64.encodeToString(script.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-            val cmd = "mkdir -p $DIR; echo $b64 | base64 -d > $DIR/wd.sh; chmod 700 $DIR/wd.sh; " +
-                "rm -f $DIR/stop; (setsid sh $DIR/wd.sh >/dev/null 2>&1 &)"
-            if (!exec(cmd)) Log.w(TAG, "外置看门狗启动失败（Shizuku/Root 均不可用）")
-            else Log.d(TAG, "外置看门狗已启动（10s 轮询）")
-        }
+            // 先写两份（wd.sh + 隐藏备份 .wd_bak）；若已有存活进程则不重复起
+            val cmd = "mkdir -p $DIR; echo $b64 | base64 -d > $DIR/wd.sh; " +
+                "cp $DIR/wd.sh $DIR/.wd_bak; chmod 700 $DIR/wd.sh $DIR/.wd_bak; rm -f $DIR/stop; " +
+                "if [ -f $DIR/wd.pid ] && [ -r /proc/\$(cat $DIR/wd.pid)/cmdline ] && " +
+                "tr '\\0' ' ' < /proc/\$(cat $DIR/wd.pid)/cmdline | grep -q 'focusguard_wd/wd.sh'; then exit 0; fi; " +
+                "(setsid sh $DIR/wd.sh >/dev/null 2>&1 &)"
+            if (!exec(cmd)) {
+                Log.w(TAG, "外置看门狗启动失败（Shizuku/Root 均不可用）")
+                false
+            } else {
+                Log.d(TAG, "外置看门狗已部署/校验（10s 轮询）")
+                true
+            }
+        }.getOrDefault(false)
     }
 
-    fun stop(context: Context) {
-        runCatching {
-            exec("touch $DIR/stop; pkill -f focusguard_wd/wd[.]sh 2>/dev/null; rm -f $DIR/wd.sh")
-        }
+    /** 之前是否确实用 root 启动成功过（避免没有 Shizuku/Root 时每 30s 空跑一次 su）。 */
+    @Volatile
+    private var rootSeen = false
+
+    /** 锁机巡检里每 30s 调一次：脚本被删/进程被杀时重建（幂等）。 */
+    fun ensure(context: Context): Boolean {
+        if (com.focusguard.app.enhance.ShizukuEnhancer.isReady()) return start(context)
+        return if (rootSeen) start(context) else false
+    }
+
+    /** 停止：写 stop、杀 pid、删脚本与备份。返回是否成功发出了停止命令。 */
+    fun stop(context: Context): Boolean {
+        return runCatching {
+            exec(
+                "touch $DIR/stop; " +
+                    "if [ -f $DIR/wd.pid ]; then kill \$(cat $DIR/wd.pid) 2>/dev/null; fi; " +
+                    "pkill -f 'focusguard_wd/wd[.]sh' 2>/dev/null; " +
+                    "rm -f $DIR/wd.sh $DIR/.wd_bak $DIR/wd.pid $DIR/stop"
+            )
+        }.getOrDefault(false)
     }
 
     private fun exec(cmd: String): Boolean {
@@ -46,23 +74,46 @@ object GuardShellWatchdog {
         return runCatching {
             val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             val done = p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
-            if (!done) { p.destroy(); false } else p.exitValue() == 0
+            val ok = if (!done) { p.destroy(); false } else p.exitValue() == 0
+            if (ok) rootSeen = true
+            ok
         }.getOrDefault(false)
     }
 
     private fun buildScript(): String = listOf(
         "#!/system/bin/sh",
         "DIR=$DIR",
+        "PKG=$PKG",
+        "SHORT=$SHORT",
+        "FULL=$FULL",
+        "echo \$\$ > \"\$DIR/wd.pid\"",
         "while [ ! -f \"\$DIR/stop\" ]; do",
-        "  pm enable $PKG >/dev/null 2>&1",
-        "  pm unsuspend --user 0 $PKG >/dev/null 2>&1",
-        "  pm unhide $PKG >/dev/null 2>&1",
+        "  if [ ! -f \"\$DIR/wd.sh\" ]; then cp \"\$DIR/.wd_bak\" \"\$DIR/wd.sh\" 2>/dev/null; fi",
+        "  pm enable \$PKG >/dev/null 2>&1",
+        "  pm unsuspend --user 0 \$PKG >/dev/null 2>&1",
+        "  pm unhide \$PKG >/dev/null 2>&1",
         "  cur=\$(settings get secure enabled_accessibility_services 2>/dev/null)",
-        "  case \"\$cur\" in",
-        "    *\"$COMP\"*) ;;",
-        "    *) if [ \"\$cur\" = \"null\" ] || [ -z \"\$cur\" ]; then settings put secure enabled_accessibility_services \"$COMP\"; else settings put secure enabled_accessibility_services \"\$cur:$COMP\"; fi; settings put secure accessibility_enabled 1 ;;",
-        "  esac",
-        "  am start-foreground-service -n $PKG/.service.LockGuardService >/dev/null 2>&1",
+        "  if echo \"\$cur\" | grep -q GuardAccessibilityService; then",
+        "    if dumpsys accessibility 2>/dev/null | grep -q 'Bound services'; then",
+        "      if ! dumpsys accessibility 2>/dev/null | sed -n '/Bound services/,\$p' | grep -q GuardAccessibilityService; then",
+        "        new=\$(echo \"\$cur\" | sed \"s#:\$SHORT##g; s#\$SHORT:##g; s#^\$SHORT\$##g; s#\$FULL##g; s#::#:#g; s#^:##; s#:\$##\")",
+        "        [ -z \"\$new\" ] && new=\"null\"",
+        "        settings put secure enabled_accessibility_services \"\$new\" >/dev/null 2>&1",
+        "        sleep 1",
+        "        cur=\$(settings get secure enabled_accessibility_services 2>/dev/null)",
+        "        if [ \"\$cur\" = \"null\" ] || [ -z \"\$cur\" ]; then cur=\"\$SHORT\"; else cur=\"\$cur:\$SHORT\"; fi",
+        "        settings put secure enabled_accessibility_services \"\$cur\" >/dev/null 2>&1",
+        "        settings put secure accessibility_enabled 1 >/dev/null 2>&1",
+        "      fi",
+        "    fi",
+        "  else",
+        "    if [ \"\$cur\" = \"null\" ] || [ -z \"\$cur\" ]; then cur=\"\$SHORT\"; else cur=\"\$cur:\$SHORT\"; fi",
+        "    settings put secure enabled_accessibility_services \"\$cur\" >/dev/null 2>&1",
+        "    settings put secure accessibility_enabled 1 >/dev/null 2>&1",
+        "  fi",
+        "  if ! am start-foreground-service -n \$PKG/.service.LockGuardService >/dev/null 2>&1; then",
+        "    am start -n \$PKG/.MainActivity >/dev/null 2>&1",
+        "  fi",
         "  sleep 10",
         "done"
     ).joinToString("\n")

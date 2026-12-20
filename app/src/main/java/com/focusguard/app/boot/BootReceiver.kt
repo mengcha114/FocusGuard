@@ -41,7 +41,10 @@ class BootReceiver : BroadcastReceiver() {
             "android.intent.action.USER_SWITCHED",
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
-            Intent.ACTION_MY_PACKAGE_REPLACED
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            // 改系统时间/时区后重排闹钟与巡检（防止时间跳变后调度对不上）
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED
         )
     }
 

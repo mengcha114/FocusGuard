@@ -34,14 +34,16 @@ class KeeperService : Service() {
         override fun run() {
             runCatching {
                 val hb = Heartbeat.read(applicationContext)
-                // 心跳显示已经不在锁机（且连续 2 次）→ 自己停掉，避免锁机结束后还在拉
-                if (hb != null && !hb.second && !com.focusguard.app.data.LockState(applicationContext).isLocked) {
+                // 心跳明确说「已不锁机」（连续 2 次）→ 自己停掉；不再读跨进程 SharedPreferences
+                // （另一个进程写的值本进程可能读到旧缓存，导致永不停或乱停）。
+                if (hb != null && !hb.locked) {
                     unlockedTicks++
                     if (unlockedTicks >= 2) { stopSelf(); return }
                 } else {
                     unlockedTicks = 0
                 }
-                if (hb == null || System.currentTimeMillis() - hb.first > 30_000L) {
+                // 时间基准是单调钟（Heartbeat.ageMs）；主进程被杀/重启后 age 超 30s 即判过期
+                if (hb == null || Heartbeat.ageMs(hb) > 30_000L) {
                     sendBroadcast(
                         Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)
                     )
@@ -119,8 +121,11 @@ class KeeperReviveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         runCatching {
             com.focusguard.app.util.SelfHeal.onEntry(context, "keeper-revive")
-            com.focusguard.app.service.LockGuardService.start(context.applicationContext)
-            com.focusguard.app.util.Heartbeat.touch(context)
+            val app = context.applicationContext
+            com.focusguard.app.service.LockGuardService.start(app)
+            // 用当前真实锁机状态写心跳；之前默认写 locked=true 会让 :keeper 误判仍在锁机
+            val ls = com.focusguard.app.data.LockState(app)
+            com.focusguard.app.util.Heartbeat.touch(app, ls.isLocked && ls.shouldBlockNow)
         }
     }
 }

@@ -62,6 +62,20 @@ object LockPolicies {
     private const val KEY_ADB_WIFI_ORIGINAL = "shell_lock_wifi_original"
     private const val KEY_DAEMONS_KILLED = "shell_lock_daemons_killed"
 
+    /**
+     * 锁机结束「收尾账本」：锁机开始/结束前把已施加的项记在这里，
+     * 收尾时逐项确认成功才删；进程中途被杀或 Shizuku 暂不可用时，SelfHeal 会继续按账本重试。
+     */
+    private const val KEY_PENDING_CLEANUP = "pending_cleanup"
+    private const val CLEAN_HARDENING = "hardening"
+    private const val CLEAN_WATCHDOG = "watchdog"
+    private const val CLEAN_KEEPER = "keeper"
+    private const val CLEAN_STATUSBAR = "statusbar"
+    private const val CLEAN_USERCONTROL = "usercontrol"
+    private const val CLEAN_UNINSTALL = "uninstall"
+    private const val CLEAN_NOTIF_PERM = "notif_perm"
+    private const val CLEAN_CRACK_A11Y = "crack_a11y"
+
     private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
     private const val DHIZUKU_PKG = "com.rosan.dhizuku"
 
@@ -532,7 +546,10 @@ object LockPolicies {
         // 冻结破解工具的同时锁住授权工具：破解工具常先卸载/替换 Shizuku、Dhizuku
         if (isHardeningEnabled(app, Hardening.CRACK_FREEZE)) {
             // 干扰工具若占着无障碍，锁机期间先把它从串里摘掉（只摘名单内的，锁机结束加回）
-            runCatching { CrackGuard.suppressCrackAccessibility(app) }
+            if (ShizukuEnhancer.isReady()) {
+                val removed = runCatching { CrackGuard.suppressCrackAccessibility(app) }.getOrDefault(0)
+                if (removed > 0) markCleanupPending(app, CLEAN_CRACK_A11Y)
+            }
             val toolchain = installedPackages(app, listOf(SHIZUKU_PKG, DHIZUKU_PKG))
             toolchain.forEach {
                 if (!DhizukuEnhancer.setUninstallBlocked(app, it, true)) {
@@ -655,21 +672,35 @@ object LockPolicies {
         val app = context.applicationContext
         // 外置 shell 看门狗（有 Shizuku/Root 时）：10s 轮询，把本应用从 被停用/被挂起/被隐藏 救回来。
         // 必须在「锁机挂起 Shizuku」之前启动（见下方 SHIZUKU_LOCK）。
-        runCatching { com.focusguard.app.util.GuardShellWatchdog.start(app) }
+        // 生效才记账：锁机结束后按账本确认停掉，未停掉的由 SelfHeal 续做。
+        if (runCatching { com.focusguard.app.util.GuardShellWatchdog.start(app) }.getOrDefault(false)) {
+            markCleanupPending(app, CLEAN_WATCHDOG)
+        }
+        // 双进程守护也在这里启动（不依赖 SelfHeal 是否先跑）
+        runCatching { com.focusguard.app.service.KeeperService.start(app) }
+        markCleanupPending(app, CLEAN_KEEPER)
         // Dhizuku（设备所有者）保护：锁机期间禁止卸载本应用；
         // Android 11+ 还能禁止用户「强行停止 / 清除数据」本应用（Android 10 上该 API 不可用，自动跳过）
-        runCatching { DhizukuEnhancer.setUninstallBlocked(app, app.packageName, true) }
-        runCatching { DhizukuEnhancer.setUserControlDisabled(app, true) }
+        if (runCatching { DhizukuEnhancer.setUninstallBlocked(app, app.packageName, true) }.getOrDefault(false)) {
+            markCleanupPending(app, CLEAN_UNINSTALL)
+        }
+        if (runCatching { DhizukuEnhancer.setUserControlDisabled(app, true) }.getOrDefault(false)) {
+            markCleanupPending(app, CLEAN_USERCONTROL)
+        }
         // 自动授予通知权限（Android 13+）：拒绝通知会让前台服务/告警静默失效
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
             runCatching {
                 DhizukuEnhancer.setPermissionGrantState(
                     app, android.Manifest.permission.POST_NOTIFICATIONS, true
                 )
-            }
+            }.getOrDefault(false)
+        ) {
+            markCleanupPending(app, CLEAN_NOTIF_PERM)
         }
         // 锁机期间屏蔽状态栏/通知下拉（Dhizuku 设备所有者能力，锁机结束恢复）
-        runCatching { DhizukuEnhancer.setStatusBarDisabled(app, true) }
+        if (runCatching { DhizukuEnhancer.setStatusBarDisabled(app, true) }.getOrDefault(false)) {
+            markCleanupPending(app, CLEAN_STATUSBAR)
+        }
         // 记下锁机开始时已存在的"持久冻结"，锁机结束只释放这期间新增的
         // （用户之前手动冻的保持不动）
         runCatching {
@@ -706,7 +737,9 @@ object LockPolicies {
             ShizukuEnhancer.ensureAutoTime()
         }
         // 逐项加固（相机/截图/权限策略/系统更新/输入法/自动时间）
-        editor.putStringSet(KEY_HARDENING_APPLIED, applyHardening(app))
+        val appliedHardening = applyHardening(app)
+        editor.putStringSet(KEY_HARDENING_APPLIED, appliedHardening)
+        if (appliedHardening.isNotEmpty()) markCleanupPending(app, CLEAN_HARDENING)
         if (p.getStringSet(KEY_SUSPENDED, emptySet()).isNullOrEmpty()) {
             val entertainment = if (isFreezeEnabled(app)) entertainmentPackages(app) else emptySet()
             // 防破解：把能用来掐我们进程 / 自动答题 / 多开绕过的工具一起冻住
@@ -724,6 +757,109 @@ object LockPolicies {
             Log.d(TAG, "锁机冻结 ${pkgs.size} 个应用，途径=$by")
         }
         editor.commit()
+    }
+
+    // ── 收尾账本 ──────────────────────────────────────
+
+    private fun markCleanupPending(app: Context, vararg items: String) {
+        if (items.isEmpty()) return
+        val p = prefs(app)
+        val cur = p.getStringSet(KEY_PENDING_CLEANUP, emptySet()).orEmpty()
+        p.edit().putStringSet(KEY_PENDING_CLEANUP, cur + items).apply()
+    }
+
+    private fun clearCleanupPending(app: Context, items: Collection<String>) {
+        if (items.isEmpty()) return
+        val p = prefs(app)
+        val cur = p.getStringSet(KEY_PENDING_CLEANUP, emptySet()).orEmpty()
+        p.edit().putStringSet(KEY_PENDING_CLEANUP, cur - items.toSet()).apply()
+    }
+
+    fun hasPendingCleanup(context: Context): Boolean =
+        prefs(context.applicationContext)
+            .getStringSet(KEY_PENDING_CLEANUP, emptySet()).orEmpty().isNotEmpty()
+
+    /**
+     * 锁机结束幂等收尾：按账本逐项确认，成功才销账；失败/未就绪的留给 SelfHeal、闹钟、
+     * WorkManager 重试。顺序固定：先 revertHardening（恢复 Shizuku/ADB）→ 停外置看门狗 →
+     * 停 keeper → 恢复 Dhizuku 状态栏/防强停/防卸载/权限 → 恢复被摘的无障碍组件。
+     */
+    fun reconcileLockCleanup(context: Context) {
+        val app = context.applicationContext
+        val p = prefs(app)
+        var pending = p.getStringSet(KEY_PENDING_CLEANUP, emptySet()).orEmpty().toMutableSet()
+        val appliedHardening = p.getStringSet(KEY_HARDENING_APPLIED, emptySet()).orEmpty()
+        if (pending.isEmpty() && appliedHardening.isEmpty()) return
+        // 又锁上了（或锁机还没结束）：不要把正在生效的保护清掉
+        val lock = com.focusguard.app.data.LockState(app)
+        if (lock.isLocked && lock.shouldBlockNow) return
+
+        val done = mutableSetOf<String>()
+
+        // 1) 加固：会恢复 Shizuku/ADB（后面停看门狗/恢复无障碍依赖它）
+        if (CLEAN_HARDENING in pending || appliedHardening.isNotEmpty()) {
+            runCatching { revertHardening(app) }.onFailure { Log.w(TAG, "撤销加固失败：${it.message}") }
+            if (p.getStringSet(KEY_HARDENING_APPLIED, emptySet()).orEmpty().isEmpty()) {
+                done += CLEAN_HARDENING
+            } else {
+                Log.w(TAG, "加固撤销未完成，保留账本稍后重试")
+            }
+        }
+
+        // 2) 外置看门狗（此时 Shizuku 已恢复；没有 Shizuku/Root 会失败并留账）
+        if (CLEAN_WATCHDOG in pending) {
+            if (runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }.getOrDefault(false)) {
+                done += CLEAN_WATCHDOG
+            } else {
+                Log.w(TAG, "外置看门狗尚未停掉（Shizuku/Root 不可用），保留账本重试")
+            }
+        }
+
+        // 3) 双进程 keeper：停止服务无需权限
+        if (CLEAN_KEEPER in pending) {
+            runCatching { com.focusguard.app.service.KeeperService.stop(app) }
+            done += CLEAN_KEEPER
+        }
+
+        // 4) Dhizuku 状态恢复（需设备所有者就绪）
+        if (runCatching { DhizukuEnhancer.ensureReady(app) }.getOrDefault(false)) {
+            if (CLEAN_STATUSBAR in pending &&
+                runCatching { DhizukuEnhancer.setStatusBarDisabled(app, false) }.getOrDefault(false)
+            ) done += CLEAN_STATUSBAR
+            if (CLEAN_USERCONTROL in pending &&
+                runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }.getOrDefault(false)
+            ) done += CLEAN_USERCONTROL
+            if (CLEAN_UNINSTALL in pending &&
+                runCatching {
+                    DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false)
+                }.getOrDefault(false)
+            ) done += CLEAN_UNINSTALL
+            if (CLEAN_NOTIF_PERM in pending &&
+                runCatching {
+                    DhizukuEnhancer.setPermissionGrantState(
+                        app, android.Manifest.permission.POST_NOTIFICATIONS, false
+                    )
+                }.getOrDefault(false)
+            ) done += CLEAN_NOTIF_PERM
+        }
+
+        // 5) 干扰工具无障碍恢复（需要 Shizuku）
+        if (CLEAN_CRACK_A11Y in pending) {
+            if (ShizukuEnhancer.isReady()) {
+                runCatching { CrackGuard.restoreCrackAccessibility(app) }
+                if (!CrackGuard.hasRemovedAccessibility(app)) done += CLEAN_CRACK_A11Y
+            } else {
+                Log.w(TAG, "Shizuku 尚不可用，干扰工具无障碍暂不恢复，保留账本")
+            }
+        }
+
+        clearCleanupPending(app, done)
+        val left = pending - done
+        if (left.isNotEmpty()) {
+            Log.w(TAG, "锁机收尾未完成：$left（稍后重试）")
+        } else {
+            Log.d(TAG, "锁机收尾完成")
+        }
     }
 
     /** 锁机结束：撤销全部限制、解冻应用。失败的项保留记录，下次服务启动再试。 */
@@ -757,16 +893,16 @@ object LockPolicies {
             ALL_RESTRICTIONS.forEach { DhizukuEnhancer.setUserRestriction(app, it, false) }
             editor.putBoolean(KEY_RESTRICTED, false)
         }
-        // 锁机结束：解除 Dhizuku 的防卸载 / 防强停 / 状态栏屏蔽保护
-        runCatching { DhizukuEnhancer.setStatusBarDisabled(app, false) }
-        runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }
-        runCatching { DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false) }
-        // 锁机结束：停掉双进程守护与外置 shell 看门狗（只锁机期间需要）
-        runCatching { com.focusguard.app.service.KeeperService.stop(app) }
-        runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }
-        runCatching { revertHardening(app) }.onFailure { Log.w(TAG, "撤销加固失败：${it.message}") }
-        // 恢复锁机期间摘掉的干扰工具无障碍组件（在 revertHardening 之后，确保 Shizuku 已恢复）
-        runCatching { CrackGuard.restoreCrackAccessibility(app) }
+        // 收尾事务化：补齐账本（兼容升级前已在进行中的锁机），再按固定顺序幂等清理。
+        // 清理不成功会留账，由 SelfHeal / 闹钟 / WorkManager 稍后重试；
+        // 顺序保证「先恢复 Shizuku/ADB，再停外置看门狗与恢复无障碍」。
+        markCleanupPending(
+            app,
+            CLEAN_HARDENING, CLEAN_WATCHDOG, CLEAN_KEEPER,
+            CLEAN_STATUSBAR, CLEAN_USERCONTROL, CLEAN_UNINSTALL,
+            CLEAN_NOTIF_PERM, CLEAN_CRACK_A11Y
+        )
+        runCatching { reconcileLockCleanup(app) }.onFailure { Log.w(TAG, "锁机收尾失败：${it.message}") }
         val autoTimeOriginal = p.getString(KEY_AUTO_TIME_ORIGINAL, null)
         if (autoTimeOriginal != null) {
             ShizukuEnhancer.restoreAutoTime(autoTimeOriginal)

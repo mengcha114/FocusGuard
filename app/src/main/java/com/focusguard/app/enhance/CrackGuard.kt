@@ -256,6 +256,10 @@ object CrackGuard {
         return if (ok) removeEntries.size else 0
     }
 
+    /** 是否还有锁机期间摘掉、但尚未恢复的干扰工具无障碍组件。 */
+    fun hasRemovedAccessibility(context: Context): Boolean =
+        prefs(context.applicationContext).getStringSet(KEY_A11Y_REMOVED, emptySet()).orEmpty().isNotEmpty()
+
     /** 锁机结束：把之前移除的干扰工具无障碍组件加回（追加到末尾，不动其他服务）。 */
     fun restoreCrackAccessibility(context: Context) {
         val app = context.applicationContext

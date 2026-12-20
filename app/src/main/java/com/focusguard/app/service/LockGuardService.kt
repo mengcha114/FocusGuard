@@ -722,8 +722,19 @@ class LockGuardService : Service() {
         val now = System.currentTimeMillis()
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程是否被杀
         if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, lockState.isLocked && lockState.shouldBlockNow)
-        // 双向互拉：主进程定期确认 :keeper 还活着（没活就重新 startForegroundService）
-        if (tickCount % 100 == 0) com.focusguard.app.service.KeeperService.start(this)
+        // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）
+        if (tickCount % 100 == 0) {
+            val blockingNow = lockState.isLocked && lockState.shouldBlockNow
+            if (blockingNow) {
+                com.focusguard.app.service.KeeperService.start(this)
+                runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
+            } else {
+                // 未锁机：把上次没做完的收尾账本继续清掉
+                runCatching {
+                    com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(this)
+                }
+            }
+        }
         val foreground = ForegroundAppDetector.current(this)
 
         // ── 权限静默失效：使用情况访问被撤 ⇒ queryEvents **返回空表而不抛异常**，

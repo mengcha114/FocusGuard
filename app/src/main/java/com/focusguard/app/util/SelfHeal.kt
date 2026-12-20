@@ -29,6 +29,8 @@ object SelfHeal {
             val lock = com.focusguard.app.data.LockState(app)
             val locked = lock.isLocked && lock.shouldBlockNow
             Heartbeat.touch(app, locked)
+            // 锁机结束但收尾没做完（进程中途被杀 / Shizuku 暂时不可用）→ 按账本继续清理
+            runCatching { com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(app) }
             if (locked) {
                 // 双进程守护：锁机期间让独立 :keeper 进程盯主进程心跳
                 com.focusguard.app.service.KeeperService.start(app)
@@ -41,6 +43,10 @@ object SelfHeal {
                 if (com.focusguard.app.enhance.ShizukuEnhancer.isReady()) {
                     runCatching {
                         com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(app)
+                    }
+                    // 外置看门狗：被删/被杀后能重建
+                    runCatching {
+                        com.focusguard.app.util.GuardShellWatchdog.ensure(app)
                     }
                 }
                 Log.d(TAG, "自愈($reason)：锁机中 → 拉起 LockGuardService / 补无障碍")
