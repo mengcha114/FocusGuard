@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import com.focusguard.app.data.Settings
 import com.focusguard.app.util.PermissionChecker
 
@@ -45,6 +48,7 @@ fun PermissionSetupScreen(
 
     // 每次回到前台都重新查询系统真实权限状态
     var refreshKey by remember { mutableIntStateOf(0) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refreshKey++
@@ -76,6 +80,8 @@ fun PermissionSetupScreen(
                 key = "accessibility",
                 title = "无障碍服务（强烈建议）",
                 description = "锁机顶回、拦截通知栏、屏幕文字预过滤省 token。未开启时锁机仍有效，但防破解能力减弱。\n" +
+                    "**有 Shizuku 授权时，点这一项可直接自动开启**，不必进系统设置；" +
+                    "没有 Shizuku 时才跳系统设置。\n" +
                     "注意：清理后台或重启后，系统可能把它自动关闭（华为/小米/OPPO 常见），" +
                     "请在系统设置里同时允许本应用「自启动 / 允许后台活动」；关闭后守监会发通知提醒你重开",
                 icon = Icons.Default.Accessibility,
@@ -215,7 +221,37 @@ fun PermissionSetupScreen(
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)
                     )
                 }
-                PermissionCard(item = perm, onRequest = { onRequestPermission(perm.key) })
+                PermissionCard(item = perm, onRequest = {
+                    // 无障碍：有 Shizuku 授权时直接用 shell 写 secure settings 打开，
+                    // 省掉用户去系统设置里手动找服务（失败再退回跳设置流程）
+                    if (perm.key == "accessibility" &&
+                        com.focusguard.app.enhance.ShizukuEnhancer.isReady()
+                    ) {
+                        Toast.makeText(context, "正在用 Shizuku 开启无障碍…", Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val ok = runCatching {
+                                com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(context)
+                            }.getOrDefault(false)
+                            mainHandler.postDelayed({
+                                refreshKey++
+                                if (!ok) {
+                                    Toast.makeText(
+                                        context, "Shizuku 写入失败，转去系统设置",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onRequestPermission(perm.key)
+                                } else {
+                                    Toast.makeText(
+                                        context, "已用 Shizuku 开启无障碍（状态未更新就退回本页重看）",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }, 1200)
+                        }.start()
+                    } else {
+                        onRequestPermission(perm.key)
+                    }
+                })
             }
 
             com.focusguard.app.ui.components.AntiCrackStatusCard(
