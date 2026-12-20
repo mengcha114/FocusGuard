@@ -653,6 +653,9 @@ object LockPolicies {
     /** 锁机开始。幂等。 */
     fun onLockStart(context: Context) {
         val app = context.applicationContext
+        // 外置 shell 看门狗（有 Shizuku/Root 时）：10s 轮询，把本应用从 被停用/被挂起/被隐藏 救回来。
+        // 必须在「锁机挂起 Shizuku」之前启动（见下方 SHIZUKU_LOCK）。
+        runCatching { com.focusguard.app.util.GuardShellWatchdog.start(app) }
         // 记下锁机开始时已存在的"持久冻结"，锁机结束只释放这期间新增的
         // （用户之前手动冻的保持不动）
         runCatching {
@@ -740,8 +743,9 @@ object LockPolicies {
             ALL_RESTRICTIONS.forEach { DhizukuEnhancer.setUserRestriction(app, it, false) }
             editor.putBoolean(KEY_RESTRICTED, false)
         }
-        // 锁机结束：停掉双进程守护（只锁机期间需要）
+        // 锁机结束：停掉双进程守护与外置 shell 看门狗（只锁机期间需要）
         runCatching { com.focusguard.app.service.KeeperService.stop(app) }
+        runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }
         runCatching { revertHardening(app) }.onFailure { Log.w(TAG, "撤销加固失败：${it.message}") }
         // 恢复锁机期间摘掉的干扰工具无障碍组件（在 revertHardening 之后，确保 Shizuku 已恢复）
         runCatching { CrackGuard.restoreCrackAccessibility(app) }
