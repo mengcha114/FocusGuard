@@ -1,5 +1,6 @@
 package com.focusguard.app.util
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -35,8 +36,12 @@ object ProjectionRecovery {
             return false
         }
         if (MonitorService.isRunning) return false
-        if (!PermissionChecker.canDrawOverlays(app)) {
-            Log.w(TAG, "缺少悬浮窗权限，无法后台拉起录屏授权")
+        val canOverlay = PermissionChecker.canDrawOverlays(app)
+        val shizukuReady = runCatching {
+            com.focusguard.app.enhance.ShizukuEnhancer.isReady()
+        }.getOrDefault(false)
+        if (!canOverlay && !shizukuReady) {
+            Log.w(TAG, "缺少悬浮窗权限且 Shizuku 不可用，无法后台拉起录屏授权")
             return false
         }
         val now = System.currentTimeMillis()
@@ -52,18 +57,38 @@ object ProjectionRecovery {
         s.projectionRestoreAt = now
         s.projectionRestoreCount += 1
         Log.w(TAG, "录屏授权丢失，尝试自动恢复（本小时第 ${s.projectionRestoreCount} 次）")
-        return runCatching {
-            app.startActivity(
-                Intent(app, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    putExtra(MainActivity.EXTRA_RESTORE_PROJECTION, true)
-                }
-            )
-            true
-        }.onFailure { Log.w(TAG, "拉起录屏授权界面失败：${it.message}") }.getOrDefault(false)
+        var launched = false
+        if (canOverlay) {
+            // Android 10：有悬浮窗权限即可从后台拉起 Activity
+            launched = runCatching {
+                app.startActivity(
+                    Intent(app, MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        putExtra(MainActivity.EXTRA_RESTORE_PROJECTION, true)
+                    }
+                )
+                true
+            }.onFailure { Log.w(TAG, "拉起录屏授权界面失败：${it.message}") }.getOrDefault(false)
+        }
+        if (!launched && shizukuReady) {
+            // 没有悬浮窗权限：借助 Shizuku 的 shell 身份 am start（shell 不受后台启动限制）
+            val mainComp = ComponentName(app, MainActivity::class.java).flattenToString()
+            launched = runCatching {
+                Thread {
+                    runCatching {
+                        com.focusguard.app.enhance.ShizukuEnhancer.runForOutput(
+                            "am", "start", "-n", mainComp, timeoutMs = 5_000L
+                        )
+                    }
+                }.start()
+                true
+            }.getOrDefault(false)
+        }
+        if (!launched) Log.w(TAG, "拉起录屏授权界面失败（overlay=$canOverlay shizuku=$shizukuReady）")
+        return launched
     }
 }

@@ -413,7 +413,7 @@ class MonitorService : Service() {
                 notifyNeedReauth()
                 // 进程被杀后服务被系统重建：尝试自动拉起界面重新授权录屏，
                 // 并让无障碍代点（否则只有通知、检测永远不恢复）
-                maybeAutoRestoreProjection()
+                Thread { runCatching { maybeAutoRestoreProjection() } }.start()
             }
         }
         // START_STICKY：服务被杀后系统会重建。
