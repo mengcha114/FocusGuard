@@ -14,7 +14,7 @@ import com.focusguard.app.service.MonitorService
  *
  * 触发条件：用户仍想守护（guardEnabled）、开启了「自动点允许」、有 API Key、
  * 不在锁机中（避免授权框浮在锁机页上）、有悬浮窗权限（后台拉起 Activity 的硬性条件）、
- * 当前没有监控服务在跑。节流：60 秒一次、每小时最多 3 次，避免反复弹框。
+ * 当前没有监控服务在跑。节流：20 秒一次、每小时最多 3 次，避免反复弹框。
  */
 object ProjectionRecovery {
 
@@ -40,7 +40,7 @@ object ProjectionRecovery {
             return false
         }
         val now = System.currentTimeMillis()
-        if (now - s.projectionRestoreAt < 60_000L) return false
+        if (now - s.projectionRestoreAt < 20_000L) return false
         if (now - s.projectionRestoreWindow > 60 * 60 * 1000L) {
             s.projectionRestoreWindow = now
             s.projectionRestoreCount = 0

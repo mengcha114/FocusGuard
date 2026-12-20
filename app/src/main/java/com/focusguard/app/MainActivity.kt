@@ -1563,7 +1563,7 @@ class MainActivity : ComponentActivity() {
                         com.focusguard.app.util.StartupTrace.mark(this, "main.restoreProjection")
                         requestPermission("screen_capture")
                     }
-                }, 900L)
+                }, 500L)
             }
         } else {
             pendingProjectionRestore = false

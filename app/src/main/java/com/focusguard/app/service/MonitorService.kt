@@ -619,6 +619,9 @@ class MonitorService : Service() {
         settings.serviceRunning = true
         // 意愿标记：以后即使录屏授权被系统回收，也知道应该自动恢复
         settings.guardEnabled = true
+        // 本轮已成功恢复检测 → 重置「自动恢复录屏」的兜底计数（否则一小时内成功恢复 3 次后，
+        // 后续杀后台就不会再自动弹授权框了，表现为“有时能自动授权有时不能”）
+        runCatching { settings.projectionRestoreCount = 0 }
         isRunning = true
         consecutiveViolations = 0
         // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）

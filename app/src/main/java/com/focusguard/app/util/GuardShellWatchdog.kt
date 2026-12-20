@@ -157,14 +157,18 @@ object GuardShellWatchdog {
         "        am start -n \$MAIN >/dev/null 2>&1",
         "      fi",
         "    fi",
-        "  elif [ \$((n % 5)) -eq 1 ]; then",
-        "    # 进程在：每 ~10 秒做一次轻量修复（无障碍掉线等），不每 2 秒折腾",
+        "  elif [ \$((n % 10)) -eq 1 ]; then",
+        "    # 进程在：每 ~10 秒做一次轻量修复（无障碍掉线等），不每 1 秒折腾",
         "    pm enable \$PKG >/dev/null 2>&1",
         "    pm unsuspend --user 0 \$PKG >/dev/null 2>&1",
         "    pm unhide \$PKG >/dev/null 2>&1",
         "    fix_a11y",
+        "    # 进程还在但守护服务被单独杀掉（或进程被 ROM 冻结）时补拉一次",
+        "    if ! dumpsys activity services \$PKG 2>/dev/null | grep -qE 'LockGuardService|MonitorService'; then",
+        "      am start-foreground-service -n \$SVC >/dev/null 2>&1",
+        "    fi",
         "  fi",
-        "  sleep 2",
+        "  sleep 1",
         "done"
     ).joinToString("\n")
 }

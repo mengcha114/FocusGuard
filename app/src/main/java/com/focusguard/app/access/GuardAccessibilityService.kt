@@ -223,6 +223,10 @@ class GuardAccessibilityService : AccessibilityService() {
             Log.w(TAG, "拉起锁机守护失败：${e.message}")
         }
         runCatching { com.focusguard.app.util.SelfHeal.onEntry(this, "a11y") }
+        // 无障碍晚于录屏授权弹窗连上时，仍能补点「立即开始」
+        if (com.focusguard.app.enforce.ProjectionConsent.isArmed()) {
+            beginProjectionConsentClick()
+        }
 
         Log.d(TAG, "无障碍服务已连接")
     }
@@ -308,6 +312,8 @@ class GuardAccessibilityService : AccessibilityService() {
         if (com.focusguard.app.enforce.ProjectionConsent.isArmed()) {
             val consentPkg = event.packageName?.toString().orEmpty()
             if (com.focusguard.app.enforce.ProjectionConsent.isConsentHost(consentPkg)) {
+                // 加一个周期重试兜底（弹窗文案/按钮可能晚一点才出现）
+                beginProjectionConsentClick()
                 // rootInActiveWindow 同样是阻塞调用，移出主线程
                 runBlockingAction("代点录屏授权") {
                     val clicked = runCatching {
@@ -1024,6 +1030,55 @@ class GuardAccessibilityService : AccessibilityService() {
         }
     @Volatile private var actionInFlight = false
 
+    // ── 录屏授权弹窗：arm 期间周期重试点击（弹窗出现前/后、无障碍晚连上都能补点） ──
+    private val consentRetryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val consentRetryRunnable = object : Runnable {
+        override fun run() {
+            if (!com.focusguard.app.enforce.ProjectionConsent.isArmed()) return
+            runBlockingAction("代点录屏授权") {
+                var clicked = false
+                // 先看活动窗口
+                val active = runCatching { rootInActiveWindow }.getOrNull()
+                if (com.focusguard.app.enforce.ProjectionConsent
+                        .isConsentHost(active?.packageName?.toString().orEmpty())
+                ) {
+                    clicked = runCatching {
+                        com.focusguard.app.enforce.ProjectionConsent.clickPositive(active)
+                    }.getOrDefault(false)
+                }
+                // 再看所有窗口（有些 ROM 的活动窗口不是授权弹窗）
+                if (!clicked) {
+                    val ws = runCatching { windows }.getOrNull()
+                    if (ws != null) {
+                        for (w in ws) {
+                            val r = runCatching { w.root }.getOrNull() ?: continue
+                            if (!com.focusguard.app.enforce.ProjectionConsent
+                                    .isConsentHost(r.packageName?.toString().orEmpty())
+                            ) continue
+                            if (runCatching {
+                                    com.focusguard.app.enforce.ProjectionConsent.clickPositive(r)
+                                }.getOrDefault(false)
+                            ) {
+                                clicked = true
+                                break
+                            }
+                        }
+                    }
+                }
+                if (clicked) Log.d(TAG, "已自动点击屏幕录制授权弹窗")
+            }
+            if (com.focusguard.app.enforce.ProjectionConsent.isArmed()) {
+                consentRetryHandler.postDelayed(this, 600L)
+            }
+        }
+    }
+
+    /** 开始周期尝试点击录屏授权弹窗的肯定按钮（arm 期间有效）。 */
+    fun beginProjectionConsentClick() {
+        consentRetryHandler.removeCallbacks(consentRetryRunnable)
+        consentRetryHandler.postDelayed(consentRetryRunnable, 300L)
+    }
+
     private fun runBlockingAction(what: String, block: () -> Unit) {
         if (actionInFlight) return
         actionInFlight = true
@@ -1360,6 +1415,7 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        runCatching { consentRetryHandler.removeCallbacks(consentRetryRunnable) }
         detachTopOverlay()
         super.onDestroy()
         removeStatusBarBlock()

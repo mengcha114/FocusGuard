@@ -21,6 +21,11 @@ object ProjectionConsent {
     /** 刚拉起系统录制授权框，允许自动点击（由 MainActivity 调用）。 */
     fun arm() {
         armedAt = System.currentTimeMillis()
+        // 立刻让无障碍开始周期性尝试点击（弹窗可能出现得比事件早/事件包名不在白名单）
+        runCatching {
+            com.focusguard.app.access.GuardAccessibilityService.instance
+                ?.beginProjectionConsentClick()
+        }
     }
 
     fun disarm() {
@@ -35,11 +40,23 @@ object ProjectionConsent {
         pkg == "com.android.systemui" ||
             pkg == "android" ||
             pkg == "com.android.permissioncontroller" ||
-            pkg == "com.google.android.permissioncontroller"
+            pkg == "com.google.android.permissioncontroller" ||
+            pkg == "com.android.packageinstaller" ||
+            pkg == "com.google.android.packageinstaller" ||
+            // 国产 ROM 的弹窗宿主（华为/荣耀/小米/OPPO/vivo/三星等）
+            pkg == "com.huawei.systemmanager" ||
+            pkg == "com.huawei.security.privacycenter" ||
+            pkg == "com.hihonor.systemmanager" ||
+            pkg == "com.hihonor.security.privacycenter" ||
+            pkg == "com.miui.securitycenter" ||
+            pkg == "com.coloros.safecenter" ||
+            pkg == "com.oplus.safecenter" ||
+            pkg == "com.iqoo.secure" ||
+            pkg == "com.samsung.android.permissioncontroller"
 
     /** 按钮文案白名单（中英 + 常见 ROM 说法）。 */
     private val BUTTON_TEXTS = listOf(
-        "立即开始", "开始录制", "开始", "允许", "确定", "同意",
+        "立即开始", "开始录制", "立即录制", "开始共享", "开始投屏", "开始", "允许", "确定", "同意", "开启",
         "start now", "start recording", "start", "allow", "cast", "share", "ok"
     )
 
@@ -57,7 +74,10 @@ object ProjectionConsent {
         val byId = root.findAccessibilityNodeInfosByViewId(
             "android:id/button1"
         )?.firstOrNull { it.isEnabled }
-        if (byId != null && byId.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        // 必须文案也匹配才点：个别 ROM 的 button1 可能是「取消」
+        if (byId != null && matches(byId) &&
+            byId.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        ) {
             disarm()
             return true
         }

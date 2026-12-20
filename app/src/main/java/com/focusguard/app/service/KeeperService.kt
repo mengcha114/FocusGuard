@@ -18,7 +18,7 @@ import com.focusguard.app.util.Heartbeat
  * 双进程守护：独立 `:keeper` 进程。
  *
  * 只在锁机期间运行（解锁后由 LockPolicies.onLockEnd 停掉）。
- * 每 5 秒看一次主进程心跳文件：超过 10 秒没更新（主进程被杀）就发广播，
+ * 每 5 秒看一次主进程心跳文件：超过 6 秒没更新（主进程被杀）就发广播，
  * 让主进程的 [KeeperReviveReceiver] 把锁机守护拉回来；主进程若还活着，广播也会触发一次自愈。
  *
  * 注意：系统「强行停止」会连同本进程一起停掉（且之后不再拉起），
@@ -43,13 +43,13 @@ class KeeperService : Service() {
                     unlockedTicks = 0
                 }
                 // 时间基准是单调钟（Heartbeat.ageMs）；主进程被杀/重启后 age 超 30s 即判过期
-                if (hb == null || Heartbeat.ageMs(hb) > 10_000L) {
+                if (hb == null || Heartbeat.ageMs(hb) > 6_000L) {
                     sendBroadcast(
                         Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)
                     )
                 }
             }
-            handler.postDelayed(this, 2_000L)
+            handler.postDelayed(this, 1_000L)
         }
     }
 
@@ -58,7 +58,7 @@ class KeeperService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundSafely()
         handler.removeCallbacks(ticker)
-        handler.postDelayed(ticker, 2_000L)
+        handler.postDelayed(ticker, 1_000L)
         return START_STICKY
     }
 
