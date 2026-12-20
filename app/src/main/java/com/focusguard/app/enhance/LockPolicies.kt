@@ -531,6 +531,8 @@ object LockPolicies {
         }
         // 冻结破解工具的同时锁住授权工具：破解工具常先卸载/替换 Shizuku、Dhizuku
         if (isHardeningEnabled(app, Hardening.CRACK_FREEZE)) {
+            // 干扰工具若占着无障碍，锁机期间先把它从串里摘掉（只摘名单内的，锁机结束加回）
+            runCatching { CrackGuard.suppressCrackAccessibility(app) }
             val toolchain = installedPackages(app, listOf(SHIZUKU_PKG, DHIZUKU_PKG))
             toolchain.forEach {
                 if (!DhizukuEnhancer.setUninstallBlocked(app, it, true)) {
@@ -739,6 +741,8 @@ object LockPolicies {
             editor.putBoolean(KEY_RESTRICTED, false)
         }
         runCatching { revertHardening(app) }.onFailure { Log.w(TAG, "撤销加固失败：${it.message}") }
+        // 恢复锁机期间摘掉的干扰工具无障碍组件（在 revertHardening 之后，确保 Shizuku 已恢复）
+        runCatching { CrackGuard.restoreCrackAccessibility(app) }
         val autoTimeOriginal = p.getString(KEY_AUTO_TIME_ORIGINAL, null)
         if (autoTimeOriginal != null) {
             ShizukuEnhancer.restoreAutoTime(autoTimeOriginal)

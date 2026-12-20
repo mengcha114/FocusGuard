@@ -52,7 +52,9 @@ object CrackGuard {
         "stellar",
         // 实测样本：Sd tool（com.secureguard.toolbox）与 LA 工具箱（com.latools.app），
         // 都带守护服务/无障碍/开机自启，可用 Shizuku 或 Dhizuku 停别人的应用
-        "secureguard", "com.secureguard.toolbox", "latools", "com.latools.app"
+        "secureguard", "com.secureguard.toolbox", "latools", "com.latools.app",
+        // 同类锁机 App（澪栀）：自带无线 ADB + 无障碍抢层级 + 清掉别的 App 守护
+        "mio.lock", "miozhi", "miozhi_ball", "mio_lock"
     )
 
     /** 应用名特征（中文工具基本靠这个命中）。 */
@@ -77,7 +79,8 @@ object CrackGuard {
         "kernelsu", "apatch", "太极", "应用变量", "冰箱pro", "hibernator", "servicely",
         "greenify", "superfreezz", "nap time", "naptime",
         // 实测样本的应用名（改包名后仍能命中）
-        "sd tool", "sd工具", "sd 工具", "la 工具箱", "la工具箱", "la-tools", "la tools"
+        "sd tool", "sd工具", "sd 工具", "la 工具箱", "la工具箱", "la-tools", "la tools",
+        "澪栀", "miozhi", "mio lock"
     )
 
     private fun prefs(c: Context): SharedPreferences =
@@ -165,6 +168,31 @@ object CrackGuard {
             categoryStore.getLearned(pkg) == study
     }
 
+    /** release 签名证书 SHA-256（CI 稳定签名）；用于识别被二次打包/改签的安装包。 */
+    private const val EXPECTED_CERT_SHA256 =
+        "9df339b574ea3fdf4d8f1eea89a81c7126c1a279791ec7ce2121e9499aefd4b3"
+
+    /**
+     * 校验当前安装包的签名证书是否与 release 证书一致。
+     * 只做留痕/提示（改签包多半是二次打包）；**不**自动把用户锁死，避免误伤 debug/测试。
+     */
+    fun verifyInstallSignature(context: Context): Boolean = runCatching {
+        val app = context.applicationContext
+        val pm = app.packageManager
+        val info = pm.getPackageInfo(
+            app.packageName,
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        )
+        val signers = info.signingInfo?.apkContentsSigners
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val actual = signers?.map { sig ->
+            digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.orEmpty()
+        val ok = actual.any { it == EXPECTED_CERT_SHA256 }
+        if (!ok) Log.w(TAG, "安装包签名与 release 证书不一致（可能是二次打包）：$actual")
+        ok
+    }.getOrDefault(false)
+
     /** 写一条防破解处置记录（锁机日志里可查，失败也留痕）。 */
     fun report(context: Context, pkg: String, reason: String) {
         runCatching {
@@ -185,6 +213,62 @@ object CrackGuard {
                 )
             )
         }
+    }
+
+    private const val KEY_A11Y_REMOVED = "a11y_removed_entries"
+
+    /**
+     * 锁机期间：把**名单内**干扰工具的无障碍组件从 enabled_accessibility_services 里移除。
+     * 只删它们自己的组件（保留其他服务与顺序），记录原值，锁机结束由
+     * [restoreCrackAccessibility] 加回。需要 Shizuku（settings put）。
+     */
+    fun suppressCrackAccessibility(context: Context): Int {
+        if (!ShizukuEnhancer.isReady()) return 0
+        val app = context.applicationContext
+        val cur = ShizukuEnhancer.runForOutput(
+            "settings", "get", "secure", "enabled_accessibility_services"
+        )?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return 0
+        val entries = cur.split(':').map { it.trim() }.filter { it.isNotEmpty() }
+        val removeEntries = entries.filter { e ->
+            val pkg = e.substringBefore('/')
+            pkg.isNotEmpty() && isCrackPackage(app, pkg)
+        }
+        if (removeEntries.isEmpty()) return 0
+        val kept = entries.filterNot { removeEntries.contains(it) }
+        val ok = ShizukuEnhancer.runCommand(
+            "settings", "put", "secure", "enabled_accessibility_services",
+            kept.joinToString(":").ifEmpty { "null" }
+        )
+        if (ok) {
+            val p = prefs(app)
+            val old = p.getStringSet(KEY_A11Y_REMOVED, emptySet()).orEmpty()
+            p.edit().putStringSet(KEY_A11Y_REMOVED, old + removeEntries).apply()
+            Log.d(TAG, "锁机期间移除 ${removeEntries.size} 个干扰工具的无障碍组件")
+        }
+        return if (ok) removeEntries.size else 0
+    }
+
+    /** 锁机结束：把之前移除的干扰工具无障碍组件加回（追加到末尾，不动其他服务）。 */
+    fun restoreCrackAccessibility(context: Context) {
+        val app = context.applicationContext
+        val p = prefs(app)
+        val removed = p.getStringSet(KEY_A11Y_REMOVED, emptySet()).orEmpty()
+        if (removed.isEmpty()) return
+        if (!ShizukuEnhancer.isReady()) return   // 保留记录，下轮再试
+        val cur = ShizukuEnhancer.runForOutput(
+            "settings", "get", "secure", "enabled_accessibility_services"
+        )?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: ""
+        val curEntries = cur.split(':').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        var added = 0
+        removed.forEach { if (it !in curEntries) { curEntries.add(it); added++ } }
+        if (added > 0) {
+            ShizukuEnhancer.runCommand(
+                "settings", "put", "secure", "enabled_accessibility_services",
+                curEntries.joinToString(":")
+            )
+            ShizukuEnhancer.runCommand("settings", "put", "secure", "accessibility_enabled", "1")
+        }
+        p.edit().remove(KEY_A11Y_REMOVED).apply()
     }
 
     /** 锁机期间隐藏命中工具（比冻结更彻底），逐包验证后记录，锁机结束恢复。 */

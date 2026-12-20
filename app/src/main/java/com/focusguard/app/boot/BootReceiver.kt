@@ -51,6 +51,7 @@ class BootReceiver : BroadcastReceiver() {
 
         Log.d(TAG, "收到启动广播：$action")
         val app = context.applicationContext
+        runCatching { com.focusguard.app.util.SelfHeal.onEntry(app, "boot:$action") }
 
         // 去重：BOOT_COMPLETED 与 USER_UNLOCKED 往往前后脚到达（QUICKBOOT 亦然），
         // 重复拉起会造成锁机页闪动

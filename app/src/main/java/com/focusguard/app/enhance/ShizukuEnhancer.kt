@@ -264,8 +264,29 @@ object ShizukuEnhancer {
         val names = setOf(component.flattenToString(), component.flattenToShortString())
         val current = runForOutput("settings", "get", "secure", "enabled_accessibility_services")
             ?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: ""
-        if (current.split(':').any { e -> names.any { it.equals(e.trim(), true) } }) return true
-        val merged = if (current.isEmpty()) component.flattenToString() else "$current:${component.flattenToString()}"
+        val entries = current.split(':').map { it.trim() }.filter { it.isNotEmpty() }
+        val listed = entries.any { e -> names.any { it.equals(e, true) } }
+        val bound = com.focusguard.app.access.GuardAccessibilityService.instance != null
+        if (listed && bound) return true
+        if (listed) {
+            // 在列表里但没绑上（系统 Crashed / Binding 卡住）：先摘掉自己再写回，强制重绑。
+            // 只动自己的 component，保留其他服务与顺序。
+            val others = entries.filterNot { e -> names.any { it.equals(e, true) } }
+            runCommand("settings", "put", "secure", "enabled_accessibility_services",
+                others.joinToString(":").ifEmpty { "null" })
+            runCommand("settings", "put", "secure", "accessibility_enabled",
+                if (others.isEmpty()) "0" else "1")
+            runCatching { Thread.sleep(150L) }
+            val short = component.flattenToShortString()
+            val merged = if (others.isEmpty()) short else others.joinToString(":") + ":" + short
+            val ok = runCommand("settings", "put", "secure", "enabled_accessibility_services", merged)
+            runCommand("settings", "put", "secure", "accessibility_enabled", "1")
+            Log.d(TAG, "无障碍在列表但未绑定（Crashed/Binding），已摘掉重写强制重绑")
+            return ok
+        }
+        // 真的不在列表里 → 追加（保留其他无障碍服务）
+        val short = component.flattenToShortString()
+        val merged = if (entries.isEmpty()) short else entries.joinToString(":") + ":" + short
         val ok = runCommand("settings", "put", "secure", "enabled_accessibility_services", merged)
         runCommand("settings", "put", "secure", "accessibility_enabled", "1")
         Log.d(TAG, "锁机中无障碍已被关闭，已写回")

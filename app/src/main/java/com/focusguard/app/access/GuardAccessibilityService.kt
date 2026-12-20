@@ -222,6 +222,7 @@ class GuardAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             Log.w(TAG, "拉起锁机守护失败：${e.message}")
         }
+        runCatching { com.focusguard.app.util.SelfHeal.onEntry(this, "a11y") }
 
         Log.d(TAG, "无障碍服务已连接")
     }

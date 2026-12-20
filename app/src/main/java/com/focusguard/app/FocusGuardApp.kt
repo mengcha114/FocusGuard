@@ -164,6 +164,11 @@ class FocusGuardApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 自愈：任何入口（冷启动/被系统拉起）先检查锁机守护是否还在，
+        // 在锁机中则补启动与无障碍（Shizuku 可用时）
+        runCatching { com.focusguard.app.util.SelfHeal.onEntry(this, "app") }
+        // 签名自检：只留痕；改签包多半是二次打包（不自动锁死，避免 debug/测试误伤）
+        runCatching { com.focusguard.app.enhance.CrackGuard.verifyInstallSignature(this) }
         // 整段保护：这里任何一步失败都不能让应用打不开。
         // 用户反馈「清掉后台后一打开就闪退，且没有崩溃日志」，轨迹定位到
         // 「app.onCreate 之后、main.onCreate 之前」，所以这一段逐步打点 + 全部兜底。

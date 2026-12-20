@@ -74,6 +74,7 @@ class GuardWatchdogWorker(
 
     override fun doWork(): Result {
         return try {
+            runCatching { com.focusguard.app.util.SelfHeal.onEntry(context, "worker") }
             val lockState = LockState(context)
 
             // 1. 锁机守护服务未运行 → 重启

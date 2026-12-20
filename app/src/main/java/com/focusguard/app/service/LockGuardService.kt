@@ -266,6 +266,7 @@ class LockGuardService : Service() {
 
     /** 破解工具即时处置：上次判定的前台组合与时刻（避免每 300ms 都做包名查询）。 */
     private var lastCrackKey: String = ""
+    private var lastA11ySuppressAt = 0L
     private var lastCrackCheckAt = 0L
 
     override fun onCreate() {
@@ -876,6 +877,16 @@ class LockGuardService : Service() {
             ).filter { it.isNotBlank() && it != packageName }.distinct()
             val key = suspects.joinToString("|")
             // 前台组合变了或已过 2 秒才做一次包名特征匹配（包名查询不适合每 300ms 跑）
+            // 每 10 秒复查：干扰工具是否又把无障碍塞回去
+            if (now - lastA11ySuppressAt > 10_000L) {
+                lastA11ySuppressAt = now
+                Thread {
+                    runCatching {
+                        com.focusguard.app.enhance.CrackGuard
+                            .suppressCrackAccessibility(applicationContext)
+                    }
+                }.start()
+            }
             if (key != lastCrackKey || now - lastCrackCheckAt > 2_000L) {
                 lastCrackKey = key
                 lastCrackCheckAt = now
