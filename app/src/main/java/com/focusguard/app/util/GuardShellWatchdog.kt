@@ -48,8 +48,9 @@ object GuardShellWatchdog {
             val cmd = "mkdir -p $DIR; echo $b64 | base64 -d > $DIR/wd.sh; " +
                 "cp $DIR/wd.sh $DIR/.wd_bak; chmod 700 $DIR/wd.sh $DIR/.wd_bak; rm -f $DIR/stop; " +
                 "if [ -f $DIR/wd.pid ] && [ -r /proc/\$(cat $DIR/wd.pid)/cmdline ] && " +
-                "tr '\\0' ' ' < /proc/\$(cat $DIR/wd.pid)/cmdline | grep -q 'focusguard_wd/wd.sh'; then exit 0; fi; " +
-                "(setsid sh $DIR/wd.sh >/dev/null 2>&1 &)"
+                "tr '\\0' ' ' < /proc/\$(cat $DIR/wd.pid)/cmdline | grep -q 'focusguard_wd/wd.sh'; then " +
+                "echo __FGWD_OK__; exit 0; fi; " +
+                "(setsid sh $DIR/wd.sh >/dev/null 2>&1 &); echo __FGWD_OK__"
             if (!exec(cmd)) {
                 Log.w(TAG, "外置看门狗启动失败（Shizuku/Root 均不可用）")
                 false
@@ -73,14 +74,23 @@ object GuardShellWatchdog {
                 "touch $DIR/stop; " +
                     "if [ -f $DIR/wd.pid ]; then kill \$(cat $DIR/wd.pid) 2>/dev/null; fi; " +
                     "pkill -f 'focusguard_wd/wd[.]sh' 2>/dev/null; " +
-                    "rm -f $DIR/wd.sh $DIR/.wd_bak $DIR/wd.pid $DIR/stop"
+                    "rm -f $DIR/wd.sh $DIR/.wd_bak $DIR/wd.pid $DIR/stop; " +
+                    "echo __FGWD_OK__"
             )
         }.getOrDefault(false)
     }
 
     private fun exec(cmd: String): Boolean {
         if (com.focusguard.app.enhance.ShizukuEnhancer.isReady()) {
-            return com.focusguard.app.enhance.ShizukuEnhancer.runCommand("sh", "-c", cmd)
+            // 必须用 runForOutput：runCommand 只是发起进程就走，进程对象被回收/被杀时
+            // 命令可能还没跑完（部署/停止看门狗、写 settings 都会静默失败）。
+            // 命令末尾 echo 标记，读到标记才算真正执行成功。
+            val out = com.focusguard.app.enhance.ShizukuEnhancer.runForOutput(
+                "sh", "-c", cmd, timeoutMs = 6_000L
+            )
+            val ok = out != null && out.contains("__FGWD_OK__")
+            if (!ok) Log.w(TAG, "看门狗 shell 命令未确认：${(out ?: "null").take(160)}")
+            return ok
         }
         // Root 兜底
         return runCatching {
