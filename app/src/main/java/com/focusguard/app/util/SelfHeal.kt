@@ -19,6 +19,9 @@ object SelfHeal {
     @Volatile
     private var lastAt = 0L
 
+    /** 收尾/看门狗等重活只允许一个后台线程在做，避免多个入口同时发起 Shizuku/Dhizuku IPC。 */
+    private val heavyBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     @JvmStatic
     fun onEntry(context: Context, reason: String) {
         val app = context.applicationContext
@@ -29,8 +32,6 @@ object SelfHeal {
             val lock = com.focusguard.app.data.LockState(app)
             val locked = lock.isLocked && lock.shouldBlockNow
             Heartbeat.touch(app, locked)
-            // 锁机结束但收尾没做完（进程中途被杀 / Shizuku 暂时不可用）→ 按账本继续清理
-            runCatching { com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(app) }
             if (locked) {
                 // 双进程守护：锁机期间让独立 :keeper 进程盯主进程心跳
                 com.focusguard.app.service.KeeperService.start(app)
@@ -40,16 +41,30 @@ object SelfHeal {
                 com.focusguard.app.service.LockGuardAlarm.schedule(
                     app, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
                 )
-                if (com.focusguard.app.enhance.ShizukuEnhancer.isReady()) {
-                    runCatching {
-                        com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(app)
+                Log.d(TAG, "自愈($reason)：锁机中 → 拉起 LockGuardService")
+            }
+            // 重活一律放后台线程：Dhizuku/Shizuku 都是跨进程 Binder IPC，
+            // 在 Application.onCreate / 广播 onReceive 主线程同步跑会卡黑屏（3.16.0 实测问题）。
+            if (heavyBusy.compareAndSet(false, true)) {
+                Thread {
+                    try {
+                        // 锁机结束但收尾没做完（进程中途被杀 / Shizuku 暂时不可用）→ 按账本继续清理
+                        runCatching {
+                            com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(app)
+                        }.onFailure { Log.w(TAG, "收尾重试失败($reason)：${it.message}") }
+                        if (locked) {
+                            runCatching {
+                                com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(app)
+                            }
+                            // 外置看门狗：被删/被杀后能重建
+                            runCatching {
+                                com.focusguard.app.util.GuardShellWatchdog.ensure(app)
+                            }
+                        }
+                    } finally {
+                        heavyBusy.set(false)
                     }
-                    // 外置看门狗：被删/被杀后能重建
-                    runCatching {
-                        com.focusguard.app.util.GuardShellWatchdog.ensure(app)
-                    }
-                }
-                Log.d(TAG, "自愈($reason)：锁机中 → 拉起 LockGuardService / 补无障碍")
+                }.start()
             }
             com.focusguard.app.service.GuardWatchdogWorker.schedule(app)
         }.onFailure { Log.w(TAG, "自愈失败($reason)：${it.message}") }

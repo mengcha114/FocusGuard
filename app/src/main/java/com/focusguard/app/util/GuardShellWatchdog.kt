@@ -1,8 +1,12 @@
 package com.focusguard.app.util
 
+import android.content.ComponentName
 import android.content.Context
 import android.util.Base64
 import android.util.Log
+import com.focusguard.app.MainActivity
+import com.focusguard.app.access.GuardAccessibilityService
+import com.focusguard.app.service.LockGuardService
 
 /**
  * 外置 shell 看门狗（仅在 Shizuku 或 Root 可用时部署）。
@@ -12,21 +16,33 @@ import android.util.Log
  * 用来对抗「能拿 shell 的破解工具」（它们可能 `pm disable-user` / `pm suspend` /
  * `pm hide` 我们的应用，或删除脚本、按路径杀进程）。
  *
- * 只操作本应用（pm enable/unsuspend/unhide com.focusguard.app），不碰任何其他 App。
+ * **包名/组件在运行时取**：general 版 applicationId 是 `com.focusguard.app.general`，
+ * 写死 `com.focusguard.app` 会导致通用版完全无效（3.16.0 实测问题）。
+ * 只操作本应用，不碰任何其他 App。
  * 脚本 + 备份放 /data/local/tmp/focusguard_wd（shell 可写），带 pid 文件，锁机结束用 stop 文件停止。
  */
 object GuardShellWatchdog {
 
     private const val TAG = "GuardShellWD"
     private const val DIR = "/data/local/tmp/focusguard_wd"
-    private const val PKG = "com.focusguard.app"
-    private const val SHORT = "com.focusguard.app/.access.GuardAccessibilityService"
-    private const val FULL = "com.focusguard.app/com.focusguard.app.access.GuardAccessibilityService"
+
+    /** 之前是否确实用 root 启动成功过（避免没有 Shizuku/Root 时每 30s 空跑一次 su）。 */
+    @Volatile
+    private var rootSeen = false
 
     /** 启动或校验重建。返回是否成功执行了 shell 命令（Shizuku/Root 均不可用时 false）。 */
     fun start(context: Context): Boolean {
         return runCatching {
-            val script = buildScript()
+            val app = context.applicationContext
+            val pkg = app.packageName
+            val a11y = ComponentName(app, GuardAccessibilityService::class.java)
+            val script = buildScript(
+                pkg = pkg,
+                a11yShort = a11y.flattenToShortString(),
+                a11yFull = a11y.flattenToString(),
+                serviceComp = ComponentName(app, LockGuardService::class.java).flattenToString(),
+                mainComp = ComponentName(app, MainActivity::class.java).flattenToString()
+            )
             val b64 = Base64.encodeToString(script.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             // 先写两份（wd.sh + 隐藏备份 .wd_bak）；若已有存活进程则不重复起
             val cmd = "mkdir -p $DIR; echo $b64 | base64 -d > $DIR/wd.sh; " +
@@ -38,15 +54,11 @@ object GuardShellWatchdog {
                 Log.w(TAG, "外置看门狗启动失败（Shizuku/Root 均不可用）")
                 false
             } else {
-                Log.d(TAG, "外置看门狗已部署/校验（10s 轮询）")
+                Log.d(TAG, "外置看门狗已部署/校验（10s 轮询，包名 $pkg）")
                 true
             }
         }.getOrDefault(false)
     }
-
-    /** 之前是否确实用 root 启动成功过（避免没有 Shizuku/Root 时每 30s 空跑一次 su）。 */
-    @Volatile
-    private var rootSeen = false
 
     /** 锁机巡检里每 30s 调一次：脚本被删/进程被杀时重建（幂等）。 */
     fun ensure(context: Context): Boolean {
@@ -80,12 +92,20 @@ object GuardShellWatchdog {
         }.getOrDefault(false)
     }
 
-    private fun buildScript(): String = listOf(
+    private fun buildScript(
+        pkg: String,
+        a11yShort: String,
+        a11yFull: String,
+        serviceComp: String,
+        mainComp: String
+    ): String = listOf(
         "#!/system/bin/sh",
         "DIR=$DIR",
-        "PKG=$PKG",
-        "SHORT=$SHORT",
-        "FULL=$FULL",
+        "PKG=$pkg",
+        "SHORT=$a11yShort",
+        "FULL=$a11yFull",
+        "SVC=$serviceComp",
+        "MAIN=$mainComp",
         "echo \$\$ > \"\$DIR/wd.pid\"",
         "while [ ! -f \"\$DIR/stop\" ]; do",
         "  if [ ! -f \"\$DIR/wd.sh\" ]; then cp \"\$DIR/.wd_bak\" \"\$DIR/wd.sh\" 2>/dev/null; fi",
@@ -96,7 +116,7 @@ object GuardShellWatchdog {
         "  if echo \"\$cur\" | grep -q GuardAccessibilityService; then",
         "    if dumpsys accessibility 2>/dev/null | grep -q 'Bound services'; then",
         "      if ! dumpsys accessibility 2>/dev/null | sed -n '/Bound services/,\$p' | grep -q GuardAccessibilityService; then",
-        "        new=\$(echo \"\$cur\" | sed \"s#:\$SHORT##g; s#\$SHORT:##g; s#^\$SHORT\$##g; s#\$FULL##g; s#::#:#g; s#^:##; s#:\$##\")",
+        "        new=\$(echo \"\$cur\" | sed \"s#:\$SHORT##g; s#\$SHORT:##g; s#^\$SHORT\$##g; s#:\$FULL##g; s#\$FULL:##g; s#^\$FULL\$##g; s#::#:#g; s#^:##; s#:\$##\")",
         "        [ -z \"\$new\" ] && new=\"null\"",
         "        settings put secure enabled_accessibility_services \"\$new\" >/dev/null 2>&1",
         "        sleep 1",
@@ -111,8 +131,8 @@ object GuardShellWatchdog {
         "    settings put secure enabled_accessibility_services \"\$cur\" >/dev/null 2>&1",
         "    settings put secure accessibility_enabled 1 >/dev/null 2>&1",
         "  fi",
-        "  if ! am start-foreground-service -n \$PKG/.service.LockGuardService >/dev/null 2>&1; then",
-        "    am start -n \$PKG/.MainActivity >/dev/null 2>&1",
+        "  if ! am start-foreground-service -n \$SVC >/dev/null 2>&1; then",
+        "    am start -n \$MAIN >/dev/null 2>&1",
         "  fi",
         "  sleep 10",
         "done"

@@ -727,12 +727,17 @@ class LockGuardService : Service() {
             val blockingNow = lockState.isLocked && lockState.shouldBlockNow
             if (blockingNow) {
                 com.focusguard.app.service.KeeperService.start(this)
-                runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
-            } else {
-                // 未锁机：把上次没做完的收尾账本继续清掉
-                runCatching {
-                    com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(this)
-                }
+                // Shizuku/Root 命令等 IPC 不能放主线程（会卡住 300ms 巡检甚至 ANR）
+                Thread {
+                    runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
+                }.start()
+            } else if (com.focusguard.app.enhance.LockPolicies.hasPendingCleanup(this)) {
+                // 未锁机：把上次没做完的收尾账本继续清掉（同样放后台）
+                Thread {
+                    runCatching {
+                        com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(this)
+                    }
+                }.start()
             }
         }
         val foreground = ForegroundAppDetector.current(this)
