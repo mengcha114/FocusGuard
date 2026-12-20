@@ -15,3 +15,6 @@
 -dontwarn rikka.shizuku.**
 -dontwarn com.rosan.dhizuku.**
 -dontwarn org.lsposed.hiddenapibypass.**
+
+# WorkManager 通过反射实例化 Worker（按类名 + 构造器），保留我们的 Worker
+-keep class com.focusguard.app.service.GuardWatchdogWorker { *; }
