@@ -268,28 +268,44 @@ object ShizukuEnhancer {
         val listed = entries.any { e -> names.any { it.equals(e, true) } }
         val bound = com.focusguard.app.access.GuardAccessibilityService.instance != null
         if (listed && bound) return true
+
+        val shortName = component.flattenToShortString()
+        val fullName = component.flattenToString()
+        // 逐次同步写入并读回验证：runCommand 只是「发起」命令、不等待完成，
+        // 之前 UI 点一下会误报成功（其实还没写进去），用户仍得手动去系统设置。
+        // 短名优先；有的 ROM 只认全名，失败再试全名。
+        fun tryWrite(others: List<String>, name: String): Boolean {
+            val merged = (others + name).joinToString(":")
+            val quoted = "'" + merged.replace("'", "'\\''") + "'"
+            val cmd = "settings put secure enabled_accessibility_services $quoted; " +
+                "settings put secure accessibility_enabled 1; " +
+                "settings get secure enabled_accessibility_services"
+            val out = runForOutput("sh", "-c", cmd, timeoutMs = 4_000L) ?: return false
+            val ok = out.contains("GuardAccessibilityService")
+            if (!ok) Log.w(TAG, "无障碍写回未确认：${out.take(160)}")
+            return ok
+        }
+
         if (listed) {
             // 在列表里但没绑上（系统 Crashed / Binding 卡住）：先摘掉自己再写回，强制重绑。
             // 只动自己的 component，保留其他服务与顺序。
             val others = entries.filterNot { e -> names.any { it.equals(e, true) } }
-            runCommand("settings", "put", "secure", "enabled_accessibility_services",
-                others.joinToString(":").ifEmpty { "null" })
-            runCommand("settings", "put", "secure", "accessibility_enabled",
-                if (others.isEmpty()) "0" else "1")
-            runCatching { Thread.sleep(150L) }
-            val short = component.flattenToShortString()
-            val merged = if (others.isEmpty()) short else others.joinToString(":") + ":" + short
-            val ok = runCommand("settings", "put", "secure", "enabled_accessibility_services", merged)
-            runCommand("settings", "put", "secure", "accessibility_enabled", "1")
-            Log.d(TAG, "无障碍在列表但未绑定（Crashed/Binding），已摘掉重写强制重绑")
+            val base = others.joinToString(":").ifEmpty { "null" }
+            val quotedBase = "'" + base.replace("'", "'\\''") + "'"
+            runForOutput(
+                "sh", "-c",
+                "settings put secure enabled_accessibility_services $quotedBase; " +
+                    "settings put secure accessibility_enabled " + (if (others.isEmpty()) "0" else "1"),
+                timeoutMs = 4_000L
+            )
+            runCatching { Thread.sleep(200L) }
+            val ok = tryWrite(others, shortName) || tryWrite(others, fullName)
+            Log.d(TAG, "无障碍在列表但未绑定（Crashed/Binding），已摘掉重写强制重绑 ok=$ok")
             return ok
         }
         // 真的不在列表里 → 追加（保留其他无障碍服务）
-        val short = component.flattenToShortString()
-        val merged = if (entries.isEmpty()) short else entries.joinToString(":") + ":" + short
-        val ok = runCommand("settings", "put", "secure", "enabled_accessibility_services", merged)
-        runCommand("settings", "put", "secure", "accessibility_enabled", "1")
-        Log.d(TAG, "锁机中无障碍已被关闭，已写回")
+        val ok = tryWrite(entries, shortName) || tryWrite(entries, fullName)
+        Log.d(TAG, "无障碍不在列表，已用 Shizuku 写回 ok=$ok")
         return ok
     }
 

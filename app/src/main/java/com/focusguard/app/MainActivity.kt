@@ -1152,13 +1152,30 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 enhancer.requestPermission()
-                // 授权后立即自愈：使用情况访问 + 电池优化白名单
-                android.os.Handler(mainLooper).postDelayed({
-                    if (enhancer.isReady()) {
-                        enhancer.selfHeal(this)
-                        Toast.makeText(this, "Shizuku 已连接，权限自愈完成", Toast.LENGTH_SHORT).show()
+                // 授权后自动：后台轮询（主线程 isReady 只有缓存），就绪后自愈并尝试直接开启无障碍
+                Thread {
+                    var ready = false
+                    for (i in 0 until 40) {
+                        Thread.sleep(500L)
+                        if (runCatching { enhancer.isReady() }.getOrDefault(false)) {
+                            ready = true
+                            break
+                        }
                     }
-                }, 1500)
+                    if (!ready) return@Thread
+                    runCatching { enhancer.selfHeal(applicationContext) }
+                    val a11y = runCatching {
+                        enhancer.ensureAccessibility(applicationContext)
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            if (a11y) "Shizuku 已连接，已自动开启无障碍"
+                            else "Shizuku 已连接（无障碍可再点一次自动开启）",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }.start()
             }
             "device_admin" -> {
                 // 系统「设备管理员」：免 root、免 Shizuku，用户在系统弹窗点一下即可激活

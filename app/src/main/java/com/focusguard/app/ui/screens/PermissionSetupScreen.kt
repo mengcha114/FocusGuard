@@ -224,27 +224,48 @@ fun PermissionSetupScreen(
                 PermissionCard(item = perm, onRequest = {
                     // 无障碍：有 Shizuku 授权时直接用 shell 写 secure settings 打开，
                     // 省掉用户去系统设置里手动找服务（失败再退回跳设置流程）
-                    if (perm.key == "accessibility" &&
-                        com.focusguard.app.enhance.ShizukuEnhancer.isReady()
-                    ) {
-                        Toast.makeText(context, "正在用 Shizuku 开启无障碍…", Toast.LENGTH_SHORT).show()
+                    if (perm.key == "accessibility") {
+                        Toast.makeText(context, "正在用 Shizuku 尝试开启无障碍…", Toast.LENGTH_SHORT).show()
                         Thread {
+                            // isReady() 在主线程只读缓存（可能还是冷缓存 false），必须在后台同步刷新
+                            val ready = runCatching {
+                                com.focusguard.app.enhance.ShizukuEnhancer.isReady()
+                            }.getOrDefault(false)
+                            if (!ready) {
+                                // Shizuku 在跑但还没授权本应用 → 先拉起 Shizuku 授权；
+                                // 授权成功后 MainActivity 会自动开启无障碍，不需要再点一次
+                                val available = runCatching {
+                                    com.focusguard.app.enhance.ShizukuEnhancer.isAvailable()
+                                }.getOrDefault(false)
+                                mainHandler.post {
+                                    if (available) {
+                                        Toast.makeText(
+                                            context, "先授权 Shizuku，授权后会自动开启无障碍",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        onRequestPermission("shizuku")
+                                    } else {
+                                        onRequestPermission(perm.key)
+                                    }
+                                }
+                                return@Thread
+                            }
                             val ok = runCatching {
                                 com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(context)
                             }.getOrDefault(false)
                             mainHandler.postDelayed({
                                 refreshKey++
-                                if (!ok) {
+                                if (ok || PermissionChecker.isAccessibilityEnabled(context)) {
                                     Toast.makeText(
-                                        context, "Shizuku 写入失败，转去系统设置",
+                                        context, "已用 Shizuku 开启无障碍",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        context, "Shizuku 写入未生效，转去系统设置",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     onRequestPermission(perm.key)
-                                } else {
-                                    Toast.makeText(
-                                        context, "已用 Shizuku 开启无障碍（状态未更新就退回本页重看）",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
                                 }
                             }, 1200)
                         }.start()
