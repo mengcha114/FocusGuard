@@ -122,10 +122,27 @@ class KeeperReviveReceiver : BroadcastReceiver() {
         runCatching {
             com.focusguard.app.util.SelfHeal.onEntry(context, "keeper-revive")
             val app = context.applicationContext
-            com.focusguard.app.service.LockGuardService.start(app)
-            // 用当前真实锁机状态写心跳；之前默认写 locked=true 会让 :keeper 误判仍在锁机
             val ls = com.focusguard.app.data.LockState(app)
-            com.focusguard.app.util.Heartbeat.touch(app, ls.isLocked && ls.shouldBlockNow)
+            val guardOn = com.focusguard.app.data.Settings(app).guardEnabled
+            // 用当前真实状态写心跳（锁机 或 守护中）；之前默认写 locked=true 会让 :keeper 误判
+            com.focusguard.app.util.Heartbeat.touch(app, ls.isLocked || guardOn)
+            if (ls.isLocked) {
+                com.focusguard.app.service.LockGuardService.start(app)
+            } else if (guardOn && !com.focusguard.app.service.MonitorService.isRunning) {
+                // 守护态被 Keeper 拉回但检测服务没起来：打开界面触发录屏恢复
+                // （有悬浮窗权限时 Android 10 允许后台启动 Activity；不行就由外置看门狗 am start）
+                runCatching {
+                    context.startActivity(
+                        Intent(app, com.focusguard.app.MainActivity::class.java).apply {
+                            addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                        }
+                    )
+                }
+            }
         }
     }
 }

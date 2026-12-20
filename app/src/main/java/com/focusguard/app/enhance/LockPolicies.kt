@@ -802,6 +802,8 @@ object LockPolicies {
         if (lock.isLocked && lock.shouldBlockNow) return
 
         val done = mutableSetOf<String>()
+        // 锁机结束但用户仍在守护（录屏监控）→ 保活组件要继续留着，不能停
+        val stillGuarding = com.focusguard.app.data.Settings(app).guardEnabled
 
         // 1) 加固：会恢复 Shizuku/ADB（后面停看门狗/恢复无障碍依赖它）
         if (CLEAN_HARDENING in pending || appliedHardening.isNotEmpty()) {
@@ -815,16 +817,19 @@ object LockPolicies {
 
         // 2) 外置看门狗（此时 Shizuku 已恢复；没有 Shizuku/Root 会失败并留账）
         if (CLEAN_WATCHDOG in pending) {
-            if (runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }.getOrDefault(false)) {
+            if (stillGuarding) {
+                // 还在守护：看门狗要继续跑（守护态自愈）
+                done += CLEAN_WATCHDOG
+            } else if (runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }.getOrDefault(false)) {
                 done += CLEAN_WATCHDOG
             } else {
                 Log.w(TAG, "外置看门狗尚未停掉（Shizuku/Root 不可用），保留账本重试")
             }
         }
 
-        // 3) 双进程 keeper：停止服务无需权限
+        // 3) 双进程 keeper：停止服务无需权限（仍在守护则保留）
         if (CLEAN_KEEPER in pending) {
-            runCatching { com.focusguard.app.service.KeeperService.stop(app) }
+            if (!stillGuarding) runCatching { com.focusguard.app.service.KeeperService.stop(app) }
             done += CLEAN_KEEPER
         }
 

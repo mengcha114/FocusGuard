@@ -721,11 +721,14 @@ class LockGuardService : Service() {
     private fun guardTick() {
         val now = System.currentTimeMillis()
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程是否被杀
-        if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, lockState.isLocked && lockState.shouldBlockNow)
+        // 保活开关：锁机中，或仍处于守护态（不只是锁机）
+        val keepAliveActive = lockState.isLocked ||
+            com.focusguard.app.data.Settings(this).guardEnabled
+        // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程被杀
+        if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, keepAliveActive)
         // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）
         if (tickCount % 100 == 0) {
-            val blockingNow = lockState.isLocked && lockState.shouldBlockNow
-            if (blockingNow) {
+            if (keepAliveActive) {
                 com.focusguard.app.service.KeeperService.start(this)
                 // Shizuku/Root 命令等 IPC 不能放主线程（会卡住 300ms 巡检甚至 ANR）
                 Thread {

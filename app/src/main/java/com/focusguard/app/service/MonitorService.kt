@@ -653,6 +653,12 @@ class MonitorService : Service() {
         settings.guardEnabled = true
         isRunning = true
         consecutiveViolations = 0
+        // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）
+        runCatching { com.focusguard.app.util.Heartbeat.touch(this, true) }
+        runCatching { com.focusguard.app.service.KeeperService.start(this) }
+        Thread {
+            runCatching { com.focusguard.app.util.GuardShellWatchdog.start(applicationContext) }
+        }.start()
         // 滚动窗跨服务重启保留（之前只用内存字段，重启就清零）
         runCatching {
             val raw = getSharedPreferences("violation_window", MODE_PRIVATE)
@@ -703,6 +709,15 @@ class MonitorService : Service() {
         } else {
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
+        // 用户真正停止（guardEnabled=false 且没在锁机）→ 停掉保活组件；
+        // 若只是投影丢失（guardEnabled 仍为 true）或仍在锁机，保留它们继续自愈
+        if (!settings.guardEnabled && !lockState.isLocked) {
+            runCatching { com.focusguard.app.util.Heartbeat.touch(this, false) }
+            runCatching { com.focusguard.app.service.KeeperService.stop(this) }
+            Thread {
+                runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(applicationContext) }
+            }.start()
+        }
         stopSelf()
         Log.d(TAG, "守护已停止")
     }
@@ -714,6 +729,7 @@ class MonitorService : Service() {
             // 否则用户超限后还能继续用好几分钟才被拦下
             var msUntilNextDetection = currentDetectionDelayMs()
             var seenRescheduleToken = rescheduleToken
+            var keepaliveTick = 0
 
             while (isActive) {
                 // 整个循环体加保护：任何环节抛异常（部分 ROM 的 queryUsageStats、
@@ -756,6 +772,17 @@ class MonitorService : Service() {
 
                     // 心跳：证明循环还活着（排查"守护开着但不检测"用）
                     lastTickAt = System.currentTimeMillis()
+                    // 进程心跳（每 15s）：:keeper 靠它判断主进程是否被杀
+                    runCatching { com.focusguard.app.util.Heartbeat.touch(this@MonitorService, true) }
+                    keepaliveTick++
+                    // 每 ~30s 校验一次外置看门狗（被删/被杀就重建）
+                    if (keepaliveTick % 2 == 0) {
+                        Thread {
+                            runCatching {
+                                com.focusguard.app.util.GuardShellWatchdog.ensure(applicationContext)
+                            }
+                        }.start()
+                    }
 
                     // 检测（AI 结果）完成 → 立即按新风险重排下次检测，而不是等旧倒计时
                     if (rescheduleToken != seenRescheduleToken) {

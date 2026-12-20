@@ -31,10 +31,13 @@ object SelfHeal {
         runCatching {
             val lock = com.focusguard.app.data.LockState(app)
             val locked = lock.isLocked && lock.shouldBlockNow
-            Heartbeat.touch(app, locked)
-            if (locked) {
-                // 双进程守护：锁机期间让独立 :keeper 进程盯主进程心跳
-                com.focusguard.app.service.KeeperService.start(app)
+            // 保活开关：锁机中 或 仍在守护（不再只限锁机，杀进程后也要能回来）
+            val guardOn = runCatching {
+                com.focusguard.app.data.Settings(app).guardEnabled
+            }.getOrDefault(false)
+            val active = lock.isLocked || guardOn
+            Heartbeat.touch(app, active)
+            if (lock.isLocked) {
                 if (!com.focusguard.app.service.LockGuardService.isRunning) {
                     com.focusguard.app.service.LockGuardService.start(app)
                 }
@@ -42,6 +45,10 @@ object SelfHeal {
                     app, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
                 )
                 Log.d(TAG, "自愈($reason)：锁机中 → 拉起 LockGuardService")
+            }
+            if (active) {
+                // 双进程守护：锁机/守护期间让独立 :keeper 进程盯主进程心跳
+                com.focusguard.app.service.KeeperService.start(app)
             }
             // 重活一律放后台线程：Dhizuku/Shizuku 都是跨进程 Binder IPC，
             // 在 Application.onCreate / 广播 onReceive 主线程同步跑会卡黑屏（3.16.0 实测问题）。
@@ -52,7 +59,7 @@ object SelfHeal {
                         runCatching {
                             com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(app)
                         }.onFailure { Log.w(TAG, "收尾重试失败($reason)：${it.message}") }
-                        if (locked) {
+                        if (active) {
                             runCatching {
                                 com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(app)
                             }
@@ -60,6 +67,10 @@ object SelfHeal {
                             runCatching {
                                 com.focusguard.app.util.GuardShellWatchdog.ensure(app)
                             }
+                        } else {
+                            // 既没锁机也不在守护：清理残留的保活组件
+                            runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }
+                            runCatching { com.focusguard.app.service.KeeperService.stop(app) }
                         }
                     } finally {
                         heavyBusy.set(false)
