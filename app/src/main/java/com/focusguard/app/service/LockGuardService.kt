@@ -721,7 +721,7 @@ class LockGuardService : Service() {
     private fun guardTick() {
         val now = System.currentTimeMillis()
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程是否被杀
-        if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this)
+        if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, lockState.isLocked && lockState.shouldBlockNow)
         // 双向互拉：主进程定期确认 :keeper 还活着（没活就重新 startForegroundService）
         if (tickCount % 100 == 0) com.focusguard.app.service.KeeperService.start(this)
         val foreground = ForegroundAppDetector.current(this)

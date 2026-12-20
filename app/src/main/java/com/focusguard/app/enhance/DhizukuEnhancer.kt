@@ -528,6 +528,36 @@ object DhizukuEnhancer {
     }
 
     /** 锁机期间限制锁屏特性（禁指纹/人脸/智能锁 → 必须用密码解锁）。 */
+    /**
+     * 设备所有者直接授予运行时权限（如通知权限 POST_NOTIFICATIONS），
+     * 避免用户误拒后，前台服务通知/告警静默失效。仅锁机期间授予，结束恢复默认。
+     * 需要 API 23+（DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED）。
+     */
+    fun setPermissionGrantState(context: Context, permission: String, grant: Boolean): Boolean {
+        return try {
+            if (!ensureReady(context)) {
+                false
+            } else {
+                val dpm = wrappedDpm
+                val comp = ownerComponent
+                if (dpm == null || comp == null) {
+                    false
+                } else {
+                    dpm.setPermissionGrantState(
+                        comp,
+                        context.packageName,
+                        permission,
+                        if (grant) android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                        else android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+                    )
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "setPermissionGrantState 失败：${e.message}")
+            false
+        }
+    }
+
     fun setKeyguardDisabledFeatures(context: Context, flags: Int): Boolean = try {
         if (!ensureReady(context)) false else {
             wrappedDpm?.setKeyguardDisabledFeatures(ownerComponent!!, flags)

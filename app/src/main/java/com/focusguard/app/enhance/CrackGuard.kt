@@ -179,11 +179,19 @@ object CrackGuard {
     fun verifyInstallSignature(context: Context): Boolean = runCatching {
         val app = context.applicationContext
         val pm = app.packageManager
-        val info = pm.getPackageInfo(
-            app.packageName,
-            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-        )
-        val signers = info.signingInfo?.apkContentsSigners
+        @Suppress("DEPRECATION")
+        val signers: Array<android.content.pm.Signature>? =
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                pm.getPackageInfo(
+                    app.packageName,
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                ).signingInfo?.apkContentsSigners
+            } else {
+                pm.getPackageInfo(
+                    app.packageName,
+                    android.content.pm.PackageManager.GET_SIGNATURES
+                ).signatures
+            }
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val actual = signers?.map { sig ->
             digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }

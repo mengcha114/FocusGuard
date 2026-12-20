@@ -28,10 +28,20 @@ class KeeperService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    private var unlockedTicks = 0
+
     private val ticker = object : Runnable {
         override fun run() {
             runCatching {
-                if (Heartbeat.isStale(applicationContext, 30_000L)) {
+                val hb = Heartbeat.read(applicationContext)
+                // 心跳显示已经不在锁机（且连续 2 次）→ 自己停掉，避免锁机结束后还在拉
+                if (hb != null && !hb.second && !com.focusguard.app.data.LockState(applicationContext).isLocked) {
+                    unlockedTicks++
+                    if (unlockedTicks >= 2) { stopSelf(); return }
+                } else {
+                    unlockedTicks = 0
+                }
+                if (hb == null || System.currentTimeMillis() - hb.first > 30_000L) {
                     sendBroadcast(
                         Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)
                     )

@@ -660,6 +660,16 @@ object LockPolicies {
         // Android 11+ 还能禁止用户「强行停止 / 清除数据」本应用（Android 10 上该 API 不可用，自动跳过）
         runCatching { DhizukuEnhancer.setUninstallBlocked(app, app.packageName, true) }
         runCatching { DhizukuEnhancer.setUserControlDisabled(app, true) }
+        // 自动授予通知权限（Android 13+）：拒绝通知会让前台服务/告警静默失效
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            runCatching {
+                DhizukuEnhancer.setPermissionGrantState(
+                    app, android.Manifest.permission.POST_NOTIFICATIONS, true
+                )
+            }
+        }
+        // 锁机期间屏蔽状态栏/通知下拉（Dhizuku 设备所有者能力，锁机结束恢复）
+        runCatching { DhizukuEnhancer.setStatusBarDisabled(app, true) }
         // 记下锁机开始时已存在的"持久冻结"，锁机结束只释放这期间新增的
         // （用户之前手动冻的保持不动）
         runCatching {
@@ -747,7 +757,8 @@ object LockPolicies {
             ALL_RESTRICTIONS.forEach { DhizukuEnhancer.setUserRestriction(app, it, false) }
             editor.putBoolean(KEY_RESTRICTED, false)
         }
-        // 锁机结束：解除 Dhizuku 的防卸载 / 防强停保护
+        // 锁机结束：解除 Dhizuku 的防卸载 / 防强停 / 状态栏屏蔽保护
+        runCatching { DhizukuEnhancer.setStatusBarDisabled(app, false) }
         runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }
         runCatching { DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false) }
         // 锁机结束：停掉双进程守护与外置 shell 看门狗（只锁机期间需要）
