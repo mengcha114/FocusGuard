@@ -28,7 +28,10 @@ object SelfHeal {
         runCatching {
             val lock = com.focusguard.app.data.LockState(app)
             val locked = lock.isLocked && lock.shouldBlockNow
+            Heartbeat.touch(app)
             if (locked) {
+                // 双进程守护：锁机期间让独立 :keeper 进程盯主进程心跳
+                com.focusguard.app.service.KeeperService.start(app)
                 if (!com.focusguard.app.service.LockGuardService.isRunning) {
                     com.focusguard.app.service.LockGuardService.start(app)
                 }

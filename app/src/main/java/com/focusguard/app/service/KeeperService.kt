@@ -1,0 +1,116 @@
+package com.focusguard.app.service
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import com.focusguard.app.R
+import com.focusguard.app.util.Heartbeat
+
+/**
+ * 双进程守护：独立 `:keeper` 进程。
+ *
+ * 只在锁机期间运行（解锁后由 LockPolicies.onLockEnd 停掉）。
+ * 每 5 秒看一次主进程心跳文件：超过 30 秒没更新（主进程被杀）就发广播，
+ * 让主进程的 [KeeperReviveReceiver] 把锁机守护拉回来；主进程若还活着，广播也会触发一次自愈。
+ *
+ * 注意：系统「强行停止」会连同本进程一起停掉（且之后不再拉起），
+ * 那种情况只有 Shizuku 外部看门狗能救；本服务负责的是普通杀后台/OOM 场景。
+ */
+class KeeperService : Service() {
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            runCatching {
+                if (Heartbeat.isStale(applicationContext, 30_000L)) {
+                    sendBroadcast(
+                        Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)
+                    )
+                }
+            }
+            handler.postDelayed(this, 5_000L)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundSafely()
+        handler.removeCallbacks(ticker)
+        handler.postDelayed(ticker, 5_000L)
+        return START_STICKY
+    }
+
+    private fun startForegroundSafely() {
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm?.createNotificationChannel(
+                    NotificationChannel(
+                        CHANNEL, "双进程守护", NotificationManager.IMPORTANCE_MIN
+                    )
+                )
+            }
+            val n = NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_shield)
+                .setContentTitle("专注卫士")
+                .setContentText("双进程守护运行中")
+                .setOngoing(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(
+                    NOTIFY_ID, n,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(NOTIFY_ID, n)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_KEEPER_REVIVE = "com.focusguard.app.action.KEEPER_REVIVE"
+        private const val CHANNEL = "focus_guard_keeper"
+        private const val NOTIFY_ID = 0x0F6B
+
+        fun start(context: Context) {
+            runCatching {
+                val app = context.applicationContext
+                val i = Intent(app, KeeperService::class.java)
+                if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i)
+            }
+        }
+
+        fun stop(context: Context) {
+            runCatching {
+                val app = context.applicationContext
+                app.stopService(Intent(app, KeeperService::class.java))
+            }
+        }
+    }
+}
+
+/** 主进程接收 :keeper 的复活请求（广播会把被杀的主进程拉起来）。 */
+class KeeperReviveReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        runCatching {
+            com.focusguard.app.util.SelfHeal.onEntry(context, "keeper-revive")
+            com.focusguard.app.service.LockGuardService.start(context.applicationContext)
+            com.focusguard.app.util.Heartbeat.touch(context)
+        }
+    }
+}

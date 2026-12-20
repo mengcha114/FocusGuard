@@ -164,6 +164,21 @@
             android:foregroundServiceType="mediaProjection|dataSync"
             android:stopWithTask="false" />
 
+        <!-- 双进程守护：独立 :keeper 进程，盯主进程心跳并在死后拉起 -->
+        <service
+            android:name=".service.KeeperService"
+            android:process=":keeper"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+        <receiver
+            android:name=".service.KeeperReviveReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.focusguard.app.action.KEEPER_REVIVE" />
+            </intent-filter>
+        </receiver>
+
         <!-- 锁机守护前台服务（不依赖无障碍，使用情况权限即可工作） -->
         <!-- 锁机自愈闹钟接收器（杀后台后 5 秒内强制恢复锁机） -->
         <receiver

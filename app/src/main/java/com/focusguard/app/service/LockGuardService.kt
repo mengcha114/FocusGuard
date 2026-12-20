@@ -720,6 +720,8 @@ class LockGuardService : Service() {
     /** 单次守护巡检。 */
     private fun guardTick() {
         val now = System.currentTimeMillis()
+        // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程是否被杀
+        if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this)
         val foreground = ForegroundAppDetector.current(this)
 
         // ── 权限静默失效：使用情况访问被撤 ⇒ queryEvents **返回空表而不抛异常**，

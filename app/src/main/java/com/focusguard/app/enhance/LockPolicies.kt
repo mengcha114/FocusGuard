@@ -740,6 +740,8 @@ object LockPolicies {
             ALL_RESTRICTIONS.forEach { DhizukuEnhancer.setUserRestriction(app, it, false) }
             editor.putBoolean(KEY_RESTRICTED, false)
         }
+        // 锁机结束：停掉双进程守护（只锁机期间需要）
+        runCatching { com.focusguard.app.service.KeeperService.stop(app) }
         runCatching { revertHardening(app) }.onFailure { Log.w(TAG, "撤销加固失败：${it.message}") }
         // 恢复锁机期间摘掉的干扰工具无障碍组件（在 revertHardening 之后，确保 Shizuku 已恢复）
         runCatching { CrackGuard.restoreCrackAccessibility(app) }
