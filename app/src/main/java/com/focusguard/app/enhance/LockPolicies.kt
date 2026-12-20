@@ -76,6 +76,9 @@ object LockPolicies {
     private const val CLEAN_NOTIF_PERM = "notif_perm"
     private const val CLEAN_CRACK_A11Y = "crack_a11y"
 
+    /** 收尾互斥：SelfHeal / guardTick / onLockEnd 可能同时触发，避免并发重入 DPM/Shizuku。 */
+    private val cleanupLock = Any()
+
     private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
     private const val DHIZUKU_PKG = "com.rosan.dhizuku"
 
@@ -785,6 +788,10 @@ object LockPolicies {
      * 停 keeper → 恢复 Dhizuku 状态栏/防强停/防卸载/权限 → 恢复被摘的无障碍组件。
      */
     fun reconcileLockCleanup(context: Context) {
+        synchronized(cleanupLock) { reconcileLockCleanupLocked(context) }
+    }
+
+    private fun reconcileLockCleanupLocked(context: Context) {
         val app = context.applicationContext
         val p = prefs(app)
         var pending = p.getStringSet(KEY_PENDING_CLEANUP, emptySet()).orEmpty().toMutableSet()
