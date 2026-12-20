@@ -18,7 +18,7 @@ import com.focusguard.app.util.Heartbeat
  * 双进程守护：独立 `:keeper` 进程。
  *
  * 只在锁机期间运行（解锁后由 LockPolicies.onLockEnd 停掉）。
- * 每 5 秒看一次主进程心跳文件：超过 30 秒没更新（主进程被杀）就发广播，
+ * 每 5 秒看一次主进程心跳文件：超过 10 秒没更新（主进程被杀）就发广播，
  * 让主进程的 [KeeperReviveReceiver] 把锁机守护拉回来；主进程若还活着，广播也会触发一次自愈。
  *
  * 注意：系统「强行停止」会连同本进程一起停掉（且之后不再拉起），
@@ -43,13 +43,13 @@ class KeeperService : Service() {
                     unlockedTicks = 0
                 }
                 // 时间基准是单调钟（Heartbeat.ageMs）；主进程被杀/重启后 age 超 30s 即判过期
-                if (hb == null || Heartbeat.ageMs(hb) > 30_000L) {
+                if (hb == null || Heartbeat.ageMs(hb) > 10_000L) {
                     sendBroadcast(
                         Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)
                     )
                 }
             }
-            handler.postDelayed(this, 5_000L)
+            handler.postDelayed(this, 2_000L)
         }
     }
 
@@ -58,7 +58,7 @@ class KeeperService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundSafely()
         handler.removeCallbacks(ticker)
-        handler.postDelayed(ticker, 5_000L)
+        handler.postDelayed(ticker, 2_000L)
         return START_STICKY
     }
 
@@ -129,18 +129,10 @@ class KeeperReviveReceiver : BroadcastReceiver() {
             if (ls.isLocked) {
                 com.focusguard.app.service.LockGuardService.start(app)
             } else if (guardOn && !com.focusguard.app.service.MonitorService.isRunning) {
-                // 守护态被 Keeper 拉回但检测服务没起来：打开界面触发录屏恢复
-                // （有悬浮窗权限时 Android 10 允许后台启动 Activity；不行就由外置看门狗 am start）
+                // 守护态被 Keeper 拉回但检测服务没起来：尝试恢复录屏授权
+                // （含节流；有悬浮窗权限时允许后台拉起界面，不行由外置看门狗 am start）
                 runCatching {
-                    context.startActivity(
-                        Intent(app, com.focusguard.app.MainActivity::class.java).apply {
-                            addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            )
-                        }
-                    )
+                    com.focusguard.app.util.ProjectionRecovery.maybeRestore(app)
                 }
             }
         }

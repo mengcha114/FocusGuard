@@ -286,6 +286,8 @@ class LockGuardService : Service() {
             try {
                 com.focusguard.app.enhance.ShizukuEnhancer.selfHeal(applicationContext)
                 com.focusguard.app.enhance.LockPolicies.cleanupResidue(applicationContext, LockState(applicationContext).isLocked)
+                // 服务被拉起时若仍在守护态但监控没跑（进程被杀后）：尽快恢复录屏授权
+                com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
             } catch (e: Throwable) {
                 Log.w(TAG, "Shizuku 自愈失败（可忽略）：${e.message}")
             }
@@ -726,6 +728,14 @@ class LockGuardService : Service() {
             com.focusguard.app.data.Settings(this).guardEnabled
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程被杀
         if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, keepAliveActive)
+        // 守护态下每 ~10s 看一次监控服务是否需要恢复录屏（ProjectionRecovery 内部有 60s 节流）
+        if (tickCount % 33 == 0 && keepAliveActive) {
+            Thread {
+                runCatching {
+                    com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
+                }
+            }.start()
+        }
         // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）
         if (tickCount % 100 == 0) {
             if (keepAliveActive) {
@@ -733,6 +743,10 @@ class LockGuardService : Service() {
                 // Shizuku/Root 命令等 IPC 不能放主线程（会卡住 300ms 巡检甚至 ANR）
                 Thread {
                     runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
+                    // 守护态下若监控服务不在（进程被杀/服务停了），尝试拉起界面恢复录屏授权
+                    runCatching {
+                        com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
+                    }
                 }.start()
             } else if (com.focusguard.app.enhance.LockPolicies.hasPendingCleanup(this)) {
                 // 未锁机：把上次没做完的收尾账本继续清掉（同样放后台）

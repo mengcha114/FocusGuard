@@ -67,6 +67,10 @@ object SelfHeal {
                             runCatching {
                                 com.focusguard.app.util.GuardShellWatchdog.ensure(app)
                             }
+                            // 守护态但监控服务没跑（进程被杀后）：尝试恢复录屏授权
+                            if (guardOn && !lock.isLocked) {
+                                runCatching { ProjectionRecovery.maybeRestore(app) }
+                            }
                         } else {
                             // 既没锁机也不在守护：清理残留的保活组件
                             runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }

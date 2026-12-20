@@ -185,10 +185,15 @@
             android:name=".service.LockGuardAlarm$LockGuardAlarmReceiver"
             android:exported="false" />
 
+        <!-- 导出 + DUMP 权限：只允许 shell（Shizuku/Root 看门狗，持有 DUMP）用
+             am start-foreground-service 拉起；普通应用没有 DUMP 权限起不来。
+             之前非导出时 shell 的 am start-foreground-service 可能失败，导致杀进程后
+             “有时能回来有时回不来”（只能靠 60s 冷却的 am start 兜底）。 -->
         <service
             android:name=".service.LockGuardService"
             android:directBootAware="true"
-            android:exported="false"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 

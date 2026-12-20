@@ -264,6 +264,9 @@ class MonitorService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+    /** 高频进程心跳（2s）：让 :keeper 在进程被杀后更快发现（原来靠 15s 巡检心跳，最长等 30s）。 */
+    private var heartbeatJob: Job? = null
+
     /** 检测单飞：同一时刻只跑一个检测（AI 慢或排队时不会在循环里越积越多）。 */
     private val detectionInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -335,46 +338,8 @@ class MonitorService : Service() {
      * 3. 节流：60 秒内不重复、每小时最多 3 次，避免用户拒绝时死循环弹框。
      */
     private fun maybeAutoRestoreProjection() {
-        val s = settings
-        if (!s.guardEnabled) return
-        if (!s.autoGrantProjection) {
-            Log.w(TAG, "录屏授权中断：未开启「自动点允许」，不主动拉起授权界面")
-            return
-        }
-        if (s.apiKey.isBlank()) return
-        if (com.focusguard.app.service.LockGuardService.isRunning && lockState.isLocked) {
-            // 锁机期间弹授权框会浮在锁机页上面，反而给人"可以退出"的错觉
-            Log.w(TAG, "录屏授权中断：锁机期间不自动拉起授权界面")
-            return
-        }
-        if (!com.focusguard.app.util.PermissionChecker.canDrawOverlays(this)) {
-            Log.w(TAG, "录屏授权中断：缺少悬浮窗权限，无法后台拉起授权界面")
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (now - s.projectionRestoreAt < 60_000L) return
-        if (now - s.projectionRestoreWindow > 60 * 60 * 1000L) {
-            s.projectionRestoreWindow = now
-            s.projectionRestoreCount = 0
-        }
-        if (s.projectionRestoreCount >= 3) {
-            Log.w(TAG, "录屏授权中断：一小时内已自动恢复 3 次，改为通知提醒用户")
-            return
-        }
-        s.projectionRestoreAt = now
-        s.projectionRestoreCount += 1
-        Log.w(TAG, "录屏授权被回收，尝试自动恢复（本小时第 ${s.projectionRestoreCount} 次）")
-        runCatching {
-            startActivity(
-                android.content.Intent(this, com.focusguard.app.MainActivity::class.java)
-                    .addFlags(
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    .putExtra(com.focusguard.app.MainActivity.EXTRA_RESTORE_PROJECTION, true)
-            )
-        }.onFailure { Log.w(TAG, "自动恢复录屏授权失败：${it.message}") }
+        // 统一由 ProjectionRecovery 处理（节流/悬浮窗/锁机/自动点允许等条件）
+        com.focusguard.app.util.ProjectionRecovery.maybeRestore(this)
     }
 
     override fun onCreate() {
@@ -446,6 +411,9 @@ class MonitorService : Service() {
                 Log.w(TAG, "服务被系统重建（无授权数据），保持运行但等待重新授权")
                 startForegroundSafely(withProjection = false)
                 notifyNeedReauth()
+                // 进程被杀后服务被系统重建：尝试自动拉起界面重新授权录屏，
+                // 并让无障碍代点（否则只有通知、检测永远不恢复）
+                maybeAutoRestoreProjection()
             }
         }
         // START_STICKY：服务被杀后系统会重建。
@@ -656,6 +624,13 @@ class MonitorService : Service() {
         // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）
         runCatching { com.focusguard.app.util.Heartbeat.touch(this, true) }
         runCatching { com.focusguard.app.service.KeeperService.start(this) }
+        heartbeatJob?.cancel()
+        heartbeatJob = serviceScope.launch {
+            while (isActive) {
+                runCatching { com.focusguard.app.util.Heartbeat.touch(this@MonitorService, true) }
+                delay(2_000L)
+            }
+        }
         Thread {
             runCatching { com.focusguard.app.util.GuardShellWatchdog.start(applicationContext) }
         }.start()
@@ -673,6 +648,8 @@ class MonitorService : Service() {
     }
 
     private fun stopMonitoring() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
         monitorJob?.cancel()
         monitorJob = null
 
