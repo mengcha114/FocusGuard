@@ -106,13 +106,15 @@ fun UnlockChallengeScreen(
     // ── 自勉句（答题前）与倒计时确认 ─────────────────────
     var selfTalk by remember {
         mutableStateOf(
-            if (runCatching { com.focusguard.app.data.Settings(context).selfTalkEnabled }
-                    .getOrDefault(false)
-            ) {
-                com.focusguard.app.data.SelfTalkStore(context).random()
-            } else {
-                null
-            }
+            runCatching {
+                val s = com.focusguard.app.data.Settings(context)
+                // 每轮锁机只出现一次：退出重进不再反复弹（之前只放在 remember 里，关掉就重置）
+                if (s.selfTalkEnabled && !lockState.selfTalkShown) {
+                    com.focusguard.app.data.SelfTalkStore(context).random()?.also {
+                        lockState.selfTalkShown = true
+                    }
+                } else null
+            }.getOrNull()
         )
     }
     var selfTalkLeft by remember { mutableIntStateOf(selfTalk?.waitSeconds ?: 0) }

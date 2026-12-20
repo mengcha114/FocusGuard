@@ -225,6 +225,7 @@ class LockState internal constructor(
             .putInt(KEY_CHALLENGE_CORRECT, 0)
             .putString(KEY_CHALLENGE_QUESTION, "")
             .putString(KEY_CHALLENGE_INPUT, "")
+            .putBoolean("challenge_self_talk_shown", false)
             .putInt(KEY_PAUSE_USED, 0)
             .putLong(KEY_PAUSE_ELAPSED_BASE, 0L)
             .putLong(KEY_PAUSE_DURATION_MS, 0L)
@@ -358,6 +359,11 @@ class LockState internal constructor(
     var challengeCorrectCount: Int
         get() = prefs.getInt(KEY_CHALLENGE_CORRECT, 0)
         set(value) = prefs.edit().putInt(KEY_CHALLENGE_CORRECT, value.coerceAtLeast(0)).apply()
+
+    /** 本轮锁机是否已经展示过答题前的「自勉句」；startLock 时清零，退出重进不再重复弹。 */
+    var selfTalkShown: Boolean
+        get() = prefs.getBoolean("challenge_self_talk_shown", false)
+        set(value) = prefs.edit().putBoolean("challenge_self_talk_shown", value).apply()
 
     /** 当前题目的输入（选项字母或键盘输入），退出重进时恢复。 */
     var challengeInput: String

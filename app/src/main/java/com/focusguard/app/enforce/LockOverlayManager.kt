@@ -1909,6 +1909,45 @@ object LockOverlayManager {
             return
         }
 
+        // ── 答题前的「自勉句」（悬浮窗锁机页也要有）：每轮锁机只出现一次 ──
+        if (!lockState.selfTalkShown) {
+            val talkEnabled = runCatching {
+                com.focusguard.app.data.Settings(context).selfTalkEnabled
+            }.getOrDefault(false)
+            val item = if (talkEnabled) runCatching {
+                com.focusguard.app.data.SelfTalkStore(context).random()
+            }.getOrNull() else null
+            if (item != null) {
+                lockState.selfTalkShown = true
+                // 自勉句期间不显示倒计时
+                clockRunnable?.let { uiHandler.removeCallbacks(it) }
+                clockRunnable = null
+                uiHandler.removeCallbacks(overlayWatchdog)
+                timeText = null
+                statusText = null
+                wallClockText = null
+                wallDateText = null
+                modeBadgeText = null
+                isChallengeMode = true
+                val talkView = try {
+                    buildSelfTalkView(context.applicationContext, item) {
+                        // 确认后重新进入答题流程（此时 selfTalkShown=true，不会再弹）
+                        enterChallengeMode(context, lockState, requiredCorrect, forPause, onPassed)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "自勉句界面构建失败，直接答题：${e.message}", e)
+                    null
+                }
+                if (talkView != null) {
+                    root.removeAllViews()
+                    attachWithReveal(root, talkView)
+                    root.requestFocus()
+                    hideSystemBars(root)
+                    return
+                }
+            }
+        }
+
         challengePassedCallback = onPassed
         challengeLetterPage = false
         // 互斥：进入答题模式即复位朋友验证标志。
@@ -2110,6 +2149,88 @@ object LockOverlayManager {
     }
 
     /** 构建答题界面（纯传统 View；禁止 Compose——ComposeView 挂 WM 会崩）。 */
+    /** 答题前的「自勉句」界面（悬浮窗锁机页）：确认按钮需等待该句设定的秒数。 */
+    private fun buildSelfTalkView(
+        context: Context,
+        item: com.focusguard.app.data.SelfTalkItem,
+        onConfirm: () -> Unit
+    ): View {
+        val p = palette(context)
+        val root = FrameLayout(context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor(tint(p.bg, 0xF2)))
+        }
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(context, 24), dp(context, 28), dp(context, 24), dp(context, 24))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 20).toFloat()
+                setColor(Color.parseColor(tint(p.surface, 0xE6)))
+                setStroke(dp(context, 1).coerceAtLeast(1), Color.parseColor(tint(p.text, 0x33)))
+            }
+        }
+        val title = TextView(context).apply {
+            text = "先对自己说一句"
+            textSize = 16f
+            setTextColor(Color.parseColor(tint(p.text, 0xFF)))
+            gravity = Gravity.CENTER
+        }
+        val body = TextView(context).apply {
+            text = item.text
+            textSize = 18f
+            setTextColor(Color.parseColor(tint(p.text, 0xFF)))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(context, 16), 0, dp(context, 20))
+        }
+        val confirm = Button(context).apply {
+            text = "等 ${item.waitSeconds} 秒"
+            isEnabled = false
+            textSize = 15f
+            setOnClickListener { onConfirm() }
+        }
+        column.addView(title)
+        column.addView(body)
+        column.addView(
+            confirm,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        root.addView(
+            column,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ).apply { setMargins(dp(context, 24), 0, dp(context, 24), 0) }
+        )
+        if (item.waitSeconds <= 0) {
+            confirm.text = "开始做题"
+            confirm.isEnabled = true
+        } else {
+            var left = item.waitSeconds
+            val tick = object : Runnable {
+                override fun run() {
+                    left--
+                    if (left > 0) {
+                        confirm.text = "等 $left 秒"
+                        uiHandler.postDelayed(this, 1000L)
+                    } else {
+                        confirm.text = "开始做题"
+                        confirm.isEnabled = true
+                    }
+                }
+            }
+            uiHandler.postDelayed(tick, 1000L)
+        }
+        return root
+    }
+
     private fun buildChallengeContent(
         context: Context,
         lockState: LockState,
