@@ -323,10 +323,91 @@ class DetectionPipeline(
             }
         val captureMs = System.currentTimeMillis() - captureStartedAt
         if (capture == null) {
+            // 截屏失败兜底（B站/游戏开启 FLAG_SECURE 时系统禁止任何截屏）：
+            // 1) 本地屏幕文字（零上传）能定论就用；
+            // 2) 视频/短视频类且正在播放音视频 → 按娱乐处理（半票，连续命中才处置）；
+            // 3) 其余记错误，原因带模式与错误码，方便排查。
+            val a11yMissing = projection == null && settings.screenshotDetection &&
+                com.focusguard.app.access.GuardAccessibilityService.instance == null
+            val errCode = runCatching {
+                if (projection != null) -2
+                else com.focusguard.app.capture.AccessibilityCapturer.lastCaptureError()
+            }.getOrDefault(0)
+            val modeText = if (projection != null) "录屏" else "无障碍截图"
+
+            // 兜底 1：屏幕文字（本地、零上传）
+            val fresh = runCatching { ScreenTextReader.readScreenInfo() }.getOrNull()
+            if (fresh?.hasPasswordField == true) {
+                return DetectionOutcome(
+                    "NEUTRAL", 1f,
+                    "隐私保护：页面正在输入密码，本轮已跳过（截屏失败）",
+                    DetectionSource.PRIVACY_SKIP, pkg, label
+                )
+            }
+            val fallbackText = fresh?.text?.takeIf { it.isNotBlank() } ?: screenText
+            if (settings.contentPrivacyCheck) {
+                fallbackText?.let { com.focusguard.app.privacy.ContentPrivacy.inspect(it) }?.let { hit ->
+                    return DetectionOutcome(
+                        "NEUTRAL", 1f,
+                        "隐私保护：屏幕内容$hit，本轮已跳过（截屏失败）",
+                        DetectionSource.PRIVACY_SKIP, pkg, label
+                    )
+                }
+            }
+            if (!fallbackText.isNullOrBlank()) {
+                val textVerdict = AppClassifier.classifyByScreenText(
+                    fallbackText, settings.studyKeywordList(), settings.entertainmentKeywordList()
+                )
+                if (textVerdict == "STUDY_WORK" || textVerdict == "ENTERTAINMENT") {
+                    return saved(
+                        DetectionOutcome(
+                            textVerdict, 0.65f,
+                            "截屏失败，改用屏幕文字判定：${if (textVerdict == "STUDY_WORK") "学习/工作" else "娱乐"}（$label）",
+                            DetectionSource.SCREEN_TEXT, pkg, label
+                        )
+                    )
+                }
+            }
+
+            // 兜底 2：正在播放音视频的短视频类应用（无法截屏时也能识别）。
+            // 刻意不把长视频类（如 B 站）按声音直接判娱乐：B 站上有大量教程，
+            // 必须坚持「视频平台不因是视频就判娱乐」，宁可这轮不判。
+            val audioActive = runCatching {
+                (context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
+                    .isMusicActive
+            }.getOrDefault(false)
+            if (audioActive && appInfo?.category == AppCategory.SHORT_VIDEO) {
+                return saved(
+                    DetectionOutcome(
+                        "ENTERTAINMENT", 0.65f,
+                        "无法截屏（$label 可能开启了防截屏），但正在播放音视频，按娱乐处理",
+                        DetectionSource.SCREEN_TEXT, pkg, label
+                    )
+                )
+            }
+            // 识别不了的游戏常会设 FLAG_SECURE（禁止截屏）且界面没有可读文字，
+            // 但通常有声音：这种「截屏失败 + 无文字 + 正在出声」的未知应用按疑似娱乐处理（半票）。
+            // 只在截屏失败分支里生效，不会误伤能正常截屏的应用。
+            if (audioActive && appInfo?.category == AppCategory.UNKNOWN && fallbackText.isNullOrBlank()) {
+                return saved(
+                    DetectionOutcome(
+                        "ENTERTAINMENT", 0.6f,
+                        "无法截屏（$label 禁止截屏且无文字），但有音频播放，按疑似游戏/媒体处理",
+                        DetectionSource.SCREEN_TEXT, pkg, label
+                    )
+                )
+            }
+
+            val detail = if (settings.logHideCostDetail) "" else
+                "（$modeText，${if (a11yMissing) "无障碍服务未连接" else "错误码 $errCode"}，${captureMs}ms）"
+            val hint = when {
+                a11yMissing -> "；请重新开启无障碍服务"
+                errCode != 0 -> "；若该应用禁止截屏，请用应用管控手动限制"
+                else -> ""
+            }
             return DetectionOutcome(
                 "NEUTRAL", 0f,
-                if (settings.logHideCostDetail) "屏幕内容不可用，跳过本轮"
-                else "屏幕内容不可用，跳过本轮（取图耗时 ${captureMs}ms）",
+                "截屏失败：$label$detail$hint",
                 DetectionSource.ERROR, pkg, label
             )
         }

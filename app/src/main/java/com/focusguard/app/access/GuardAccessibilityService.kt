@@ -180,7 +180,8 @@ class GuardAccessibilityService : AccessibilityService() {
                         } finally {
                             runCatching { result.hardwareBuffer.close() }
                         }
-                        onDone(copied, 0)
+                        // 解码失败用 -1 表示（不要伪装成成功 0，否则上层看不到细节）
+                        onDone(copied, if (copied == null) -1 else 0)
                     }
 
                     override fun onFailure(errorCode: Int) {

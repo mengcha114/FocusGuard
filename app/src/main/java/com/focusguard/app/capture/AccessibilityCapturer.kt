@@ -50,8 +50,11 @@ object AccessibilityCapturer {
         failureCount.set(0)
     }
 
-    /** 有的机型/ROM 不支持无障碍截图：连续失败就提示用户改用共享屏幕，而不是静默抓不到画面。 */
-    private fun noteFailure(context: android.content.Context) {
+    /** 最近一次截屏失败的错误码（0=成功，3=限流，具体含义见系统常量）。 */
+    fun lastCaptureError(): Int = lastErrorCode
+
+    /** 有的机型/ROM 不支持无障碍截图，或当前应用禁止截屏：连续失败就提示用户改用共享屏幕。 */
+    private fun noteFailure(context: android.content.Context, code: Int) {
         if (failureCount.incrementAndGet() < 3 || warned) return
         warned = true
         runCatching {
@@ -60,7 +63,7 @@ object AccessibilityCapturer {
                     timestamp = System.currentTimeMillis(),
                     classification = "NEUTRAL",
                     confidence = 0f,
-                    reason = "无障碍截图连续失败（该机型可能不支持）：请在设置里关闭「截屏识别」改用共享屏幕",
+                    reason = "无障碍截图连续失败（错误码 $code）。如当前应用禁止截屏，请改用共享屏幕模式或使用应用管控",
                     action = "NONE",
                     source = "ERROR",
                     appLabel = "无障碍截图"
@@ -99,14 +102,14 @@ object AccessibilityCapturer {
                     lastErrorCode = if (bmp == null) errorCode else 0
                     if (bmp == null) {
                         // 限流属于正常节流，不计入「连续失败 3 次 ⇒ 提示改用共享屏幕」
-                        if (errorCode != ERROR_INTERVAL_TIME_SHORT) noteFailure(service)
+                        if (errorCode != ERROR_INTERVAL_TIME_SHORT) noteFailure(service, errorCode)
                     } else {
                         resetFailure()
                     }
                     finish(bmp)
                 }
             } catch (t: Throwable) {
-                noteFailure(service)
+                noteFailure(service, -1)
                 finish(null)
             }
         }

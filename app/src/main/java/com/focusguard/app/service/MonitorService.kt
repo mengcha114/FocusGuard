@@ -723,6 +723,20 @@ class MonitorService : Service() {
                     // 进程被杀后服务重建）时，自动重新拉起锁机页
                     enforceLockReassert()
 
+                    // 前台切换就尽快检测一次：不依赖无障碍事件（无障碍被杀/未授权时
+                    // 进入游戏可能一直等到下一个定时检测，表现为"点进游戏没拦截"）。
+                    runCatching {
+                        val fgNow = ForegroundAppDetector.current(this@MonitorService)
+                        if (!fgNow.isNullOrBlank() && fgNow != packageName && fgNow != lastForegroundPkg) {
+                            lastForegroundPkg = fgNow
+                            pendingForegroundJob?.cancel()
+                            pendingForegroundJob = serviceScope.launch {
+                                delay(FOREGROUND_QUICK_DELAY_MS)
+                                if (pipeline != null) launchDetection(manualTest = false)
+                            }
+                        }
+                    }
+
                     // 每个 tick 都累计使用时长并检查是否触发闸门
                     when (val verdict = usageTick()) {
                         is UsageTracker.Verdict.ShouldHardBlock -> {

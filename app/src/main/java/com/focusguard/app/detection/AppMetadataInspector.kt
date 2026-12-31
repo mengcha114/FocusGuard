@@ -25,15 +25,27 @@ object AppMetadataInspector {
 
     /** 包名特征：游戏。多数手游包名带这些片段。 */
     private val gamePackageHints = listOf(
-        ".tmgp.", ".game.", "games", ".gp.", "mihoyo", "netease.g",
+        ".tmgp.", "tmgp", ".game.", "games", ".gp.", "mihoyo", "netease.g",
         "supercell", "gameloft", "ubisoft", "playrix", "zynga",
-        "moonton", "garena", "lilith", "papegames", "hypergryph"
+        "moonton", "garena", "lilith", "papegames", "hypergryph",
+        // 常见游戏厂商 / 引擎 / 平台（包名特征）
+        "hoyoverse", "tencent.game", "com.tencent.lolm", "roblox", "minecraft",
+        "outfit7", "miniclip", "epicgames", "riotgames", "innersloth",
+        "habby", "chillyroom", "rayark", "bilibili.game", "com.bilibili.games",
+        "unity", "unrealengine", "il2cpp", "game"
     )
 
     /** 应用名特征：游戏 */
     private val gameNameHints = listOf(
-        "游戏", "手游", "赛车", "传奇", "battle", "arena", "quest",
-        "legend", "craft", "clash", "puzzle", "shooter", "racing", "rpg"
+        "游戏", "手游", "小游戏", "赛车", "传奇", "棋牌", "麻将", "斗地主",
+        "battle", "arena", "quest", "legend", "legends", "craft", "clash",
+        "puzzle", "shooter", "racing", "rpg", "moba", "gacha", "arcade",
+        // 热门游戏标题（应用名兜底，改包名也能命中）
+        "王者荣耀", "和平精英", "火影忍者", "原神", "崩坏", "星穹铁道", "绝区零",
+        "蛋仔派对", "光遇", "第五人格", "英雄联盟", "金铲铲", "云顶之弈",
+        "永劫无间", "逆水寒", "梦幻西游", "大话西游", "天龙八部", "斗罗大陆",
+        "吃鸡", "genshin", "honkai", "wuthering", "pubg", "minecraft", "roblox",
+        "among us", "call of duty", "fifa", "nba2k", "valorant", "league of legends"
     )
 
     /** 包名/应用名特征：学习与办公 */
