@@ -237,8 +237,8 @@ fun LockHardeningCard() {
         // 陌生人/语音助手守卫
         var stranger by remember { mutableStateOf(settings.strangerGuard) }
         SwitchRow(
-            title = "锁机时限制盖在上方的应用",
-            hint = "盖住锁机页的应用先顶回，反复出现就冻结",
+            title = "锁机时阻拦悬浮窗/语音助手",
+            hint = "锁机期间盖住锁机页的悬浮窗、语音助手等先顶回，反复出现就冻结；关闭后允许它们盖在锁机页上",
             checked = stranger,
             enabled = true
         ) { value ->

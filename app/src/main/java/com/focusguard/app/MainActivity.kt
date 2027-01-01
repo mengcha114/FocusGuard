@@ -1015,17 +1015,21 @@ class MainActivity : ComponentActivity() {
 
             // ── 停止守护答题验证对话框（答错即换题、错 5 次冷却 1 分钟、换题 5 次） ──
             if (showStopVerify) {
-                com.focusguard.app.ui.components.VerifyDialog(
-                    title = "停止守护需先答题",
-                    hard = true,
-                    description = "为防止守护被随意停止，请先答对一道题。",
-                    confirmText = "验证并停止",
-                    onPassed = {
-                        showStopVerify = false
-                        stopGuard()
-                    },
-                    onCancel = { showStopVerify = false }
-                )
+                // 这个对话框位于主界面 AppThemeRoot 之外；包一层主题根，
+                // 否则里面的组件取 AppTheme.colors 会抛“AppColors 未提供”并闪退。
+                com.focusguard.app.ui.kit.AppThemeRoot {
+                    com.focusguard.app.ui.components.VerifyDialog(
+                        title = "停止守护需先答题",
+                        hard = true,
+                        description = "为防止守护被随意停止，请先答对一道题。",
+                        confirmText = "验证并停止",
+                        onPassed = {
+                            showStopVerify = false
+                            stopGuard()
+                        },
+                        onCancel = { showStopVerify = false }
+                    )
+                }
             }
         }
     }
