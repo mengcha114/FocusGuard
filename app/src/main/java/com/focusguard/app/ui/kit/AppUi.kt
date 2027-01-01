@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import com.focusguard.app.data.Settings
 
 /** 全部 Compose 页面完成组件库迁移前，先不显示切换入口，避免只换半套界面。 */
-const val UI_KIT_SWITCH_VISIBLE = false
+const val UI_KIT_SWITCH_VISIBLE = true
 
 /** 可选的界面组件库。 */
 enum class AppUiKit(val key: String, val label: String) {

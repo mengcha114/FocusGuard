@@ -51,7 +51,7 @@ val appUiKit: AppUiKit
  * 页面内容用 movableContentOf 承载，切库时保留当前页面与滚动状态。
  */
 @Composable
-fun AppThemeRoot(content: @Composable () -> Unit) {
+fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     AppUiState.ensureLoaded(context)
     ThemeState.ensureLoaded(context)
@@ -85,7 +85,7 @@ fun AppThemeRoot(content: @Composable () -> Unit) {
                 AppUiState.mochiLook, AppUiState.mochiSeed, AppUiState.mochiGlass,
                 AppUiState.mochiList, AppUiState.mochiControls, AppUiState.mochiPureBlack
             ) { buildMochiLook() }
-            MochiTheme(look = look, isDark = isDark) {
+            MochiTheme(look = look, isDark = isDark, systemBarAppearance = !overlay) {
                 val cs = MochiTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
                 FocusColors.setKitPaletteOverride(colors.toFocusPalette())

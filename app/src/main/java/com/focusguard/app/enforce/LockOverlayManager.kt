@@ -1060,7 +1060,7 @@ object LockOverlayManager {
                 .apply()
         }
         val view = overlayComposeView(context) {
-            com.focusguard.app.ui.kit.AppThemeRoot {
+            com.focusguard.app.ui.kit.AppThemeRoot(overlay = true) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
