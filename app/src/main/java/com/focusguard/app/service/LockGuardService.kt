@@ -286,8 +286,8 @@ class LockGuardService : Service() {
             try {
                 com.focusguard.app.enhance.ShizukuEnhancer.selfHeal(applicationContext)
                 com.focusguard.app.enhance.LockPolicies.cleanupResidue(applicationContext, LockState(applicationContext).isLocked)
-                // 服务被拉起时若仍在守护态但监控没跑（进程被杀后）：尽快恢复录屏授权
-                com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
+                // 服务被拉起时若仍在守护态但监控没跑（进程被杀后）：无障碍优先恢复
+                com.focusguard.app.service.MonitorService.ensureMonitoring(applicationContext, "lockguard-create")
             } catch (e: Throwable) {
                 Log.w(TAG, "Shizuku 自愈失败（可忽略）：${e.message}")
             }
@@ -308,6 +308,8 @@ class LockGuardService : Service() {
             if (!lockState.isLocked && !hasBlockRule) {
                 Log.d(TAG, "无锁机也无封锁规则，停止守护")
                 stoppedByUser = true
+                // 不在这里停静音保活：解锁回到「守护中」时 guardEnabled 仍为 true，
+                // 由 onDestroy 按 stillGuarding/destroyLocked 决定是否保留。
                 // 通知位是共用的：检测服务还在跑时用 DETACH 把通知留给它，
                 // 否则它会变成「前台服务但没有通知」，很快被系统回收
                 if (MonitorService.isRunning) {
@@ -323,6 +325,13 @@ class LockGuardService : Service() {
         stoppedByUser = false
         startForegroundSafely()
         startGuardLoop()
+        // 静音音频保活（同 DSH Go 的思路）：守护中/锁机中循环播放 1 秒静音，
+        // 让国产 ROM 把本进程当作活跃音频进程，划掉最近任务时更不容易被杀。
+        runCatching {
+            val guarding = lockState.isLocked ||
+                com.focusguard.app.data.Settings(applicationContext).guardEnabled
+            com.focusguard.app.util.SilentAudioKeepAlive.setActive(guarding)
+        }
 
         // 系统重建（START_STICKY，intent=null）不会走 start()，闹钟与看门狗可能在
         // 「强行停止 / 清数据」时被系统一并清空——不补注册就只剩服务这一条命，
@@ -728,14 +737,14 @@ class LockGuardService : Service() {
             com.focusguard.app.data.Settings(this).guardEnabled
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程被杀
         if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, keepAliveActive)
-        // 守护态下每 ~10s 看一次监控服务是否需要恢复录屏（ProjectionRecovery 内部有 60s 节流）
-        if (tickCount % 33 == 0 && keepAliveActive) {
-            Thread {
-                runCatching {
-                    com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
+                // 守护态下每 ~10s 看一次监控服务是否还需要恢复
+                if (tickCount % 33 == 0 && keepAliveActive) {
+                    Thread {
+                        runCatching {
+                            com.focusguard.app.service.MonitorService.ensureMonitoring(applicationContext, "lockguard-tick")
+                        }
+                    }.start()
                 }
-            }.start()
-        }
         // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）
         if (tickCount % 100 == 0) {
             if (keepAliveActive) {
@@ -743,9 +752,9 @@ class LockGuardService : Service() {
                 // Shizuku/Root 命令等 IPC 不能放主线程（会卡住 300ms 巡检甚至 ANR）
                 Thread {
                     runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
-                    // 守护态下若监控服务不在（进程被杀/服务停了），尝试拉起界面恢复录屏授权
+                    // 守护态下若监控服务不在（进程被杀/服务停了），先恢复无障碍检测
                     runCatching {
-                        com.focusguard.app.util.ProjectionRecovery.maybeRestore(applicationContext)
+                        com.focusguard.app.service.MonitorService.ensureMonitoring(applicationContext, "lockguard-watchdog")
                     }
                 }.start()
             } else if (com.focusguard.app.enhance.LockPolicies.hasPendingCleanup(this)) {
@@ -1210,10 +1219,18 @@ class LockGuardService : Service() {
                     .cleanupResidue(destroyApp, destroyLocked)
             }
         }.start()
-        try {
-            LockGuardAlarm.cancel(applicationContext)
-        } catch (e: Exception) {
-            Log.w(TAG, "取消自愈闹钟失败：${e.message}")
+        // 守护态仍在（例如答题解锁后回到「守护中」）时不能取消闹钟：
+        // 它是守护态被划掉后台后唯一的跨进程自愈入口，Receiver 会继续续环。
+        val stillGuarding = runCatching {
+            com.focusguard.app.data.Settings(applicationContext).guardEnabled
+        }.getOrDefault(false)
+        if (!stillGuarding && !destroyLocked) {
+            runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(false) }
+            try {
+                LockGuardAlarm.cancel(applicationContext)
+            } catch (e: Exception) {
+                Log.w(TAG, "取消自愈闹钟失败：${e.message}")
+            }
         }
         // 锁机已结束才解除卸载阻止 / 强停限制（否则用户永远无法卸载应用）；
         // 锁机中被销毁则保持限制，服务会自重启。
@@ -1235,6 +1252,7 @@ class LockGuardService : Service() {
         val needGuard = try {
             val settings = com.focusguard.app.data.Settings(applicationContext)
             settings.serviceRunning ||
+                settings.guardEnabled ||
                 lockState.isLocked ||
                 usageRuleStore.allRules().any { it.hardBlockMinutes != null } ||
                 usageRuleStore.allRules().any {
@@ -1263,6 +1281,7 @@ class LockGuardService : Service() {
         val shouldRevive = try {
             val settings = com.focusguard.app.data.Settings(applicationContext)
             settings.serviceRunning ||
+                settings.guardEnabled ||
                 lockState.isLocked ||
                 usageRuleStore.allRules().any { it.hardBlockMinutes != null } ||
                 com.focusguard.app.data.AppBlockStore(applicationContext)

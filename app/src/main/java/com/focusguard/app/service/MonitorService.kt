@@ -230,6 +230,54 @@ class MonitorService : Service() {
                 action = ACTION_RESURRECT
             })
         }
+
+        /**
+         * 守护态自愈：优先恢复不依赖 MediaProjection 令牌的无障碍截图检测。
+         *
+         * 进程被系统杀掉后，MediaProjection 令牌必然失效，而 Android 14 又不允许
+         * 后台静默复用；用户选择「截屏识别」且无障碍仍连接时，可以直接从
+         * [GuardAccessibilityService] 继续截图，不应再去弹录屏授权框。
+         *
+         * 调用方：系统重建的 onStartCommand(null)、无障碍重连、闹钟/看门狗。
+         */
+        fun ensureMonitoring(context: Context, reason: String = "") {
+            val app = context.applicationContext
+            val s = Settings(app)
+            if (!s.guardEnabled) return
+            if (LockState(app).isLocked) return
+            // 自愈链必须有独立唤醒：即使当前无法立即恢复（例如无障碍还没连上），
+            // 也要保证几秒后还有下一次重试。
+            runCatching {
+                com.focusguard.app.service.LockGuardAlarm.ensureScheduled(
+                    app, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
+                )
+            }
+            if (isRunning && isLoopAlive()) return
+
+            val a11yReady = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                com.focusguard.app.access.GuardAccessibilityService.instance != null
+
+            if (isRunning) {
+                // 服务实例还在但巡检循环死了：让服务自己判断是重启循环还是重新拉起
+                Log.d(TAG, "自愈($reason)：监听循环已停，请求服务复活")
+                runCatching { resurrect(app) }
+                return
+            }
+
+            if (s.screenshotDetection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                if (a11yReady) {
+                    Log.d(TAG, "自愈($reason)：无障碍截图可用，重新启动监视")
+                    runCatching { startWithoutProjection(app) }
+                        .onFailure { Log.w(TAG, "自愈启动监视失败：${it.message}") }
+                } else {
+                    // 不给截图识别模式误弹录屏授权；无障碍连上后会自动再次进入这里
+                    Log.d(TAG, "自愈($reason)：等待无障碍服务重新连接")
+                }
+            } else {
+                // 用户明确选择了共享屏幕模式，走原有的系统授权恢复流程
+                runCatching { com.focusguard.app.util.ProjectionRecovery.maybeRestore(app) }
+            }
+        }
     }
 
     private lateinit var settings: Settings
@@ -399,8 +447,17 @@ class MonitorService : Service() {
                     startMonitoringLoop()
                     Log.d(TAG, "检测循环已复活")
                 } else if (pipeline == null) {
-                    Log.w(TAG, "投影已失效，无法复活（等待重新授权）")
-                    notifyNeedReauth()
+                    val a11yReady = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                        com.focusguard.app.access.GuardAccessibilityService.instance != null
+                    if (settings.guardEnabled && !lockState.isLocked &&
+                        settings.screenshotDetection && a11yReady
+                    ) {
+                        // 录屏令牌虽然丢了，但无障碍截图仍可继续工作
+                        startMonitoring(0, null)
+                    } else {
+                        Log.w(TAG, "投影已失效，无法复活（等待重新授权）")
+                        notifyNeedReauth()
+                    }
                 }
             }
             // 系统在资源紧张时杀掉服务后重建（START_STICKY）：
@@ -408,12 +465,25 @@ class MonitorService : Service() {
             // 但锁机状态仍由 LockState 持久化 + LockScreenActivity 兜底，
             // 不会被这次重建绕过。发通知提醒用户一键恢复。
             null -> {
-                Log.w(TAG, "服务被系统重建（无授权数据），保持运行但等待重新授权")
+                Log.w(TAG, "服务被系统重建（无授权数据），尝试自动恢复监视")
                 startForegroundSafely(withProjection = false)
-                notifyNeedReauth()
-                // 进程被杀后服务被系统重建：尝试自动拉起界面重新授权录屏，
-                // 并让无障碍代点（否则只有通知、检测永远不恢复）
-                Thread { runCatching { maybeAutoRestoreProjection() } }.start()
+                val a11yReady = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    com.focusguard.app.access.GuardAccessibilityService.instance != null
+                if (settings.guardEnabled && !lockState.isLocked &&
+                    settings.screenshotDetection && a11yReady
+                ) {
+                    // 进程重建后 MediaProjection 授权已丢失，但无障碍仍然在线：
+                    // 直接恢复检测，不等待用户重新授权录屏。
+                    startMonitoring(0, null)
+                } else {
+                    notifyNeedReauth()
+                    // 只有共享屏幕模式才自动拉起授权界面；截图识别模式等无障碍重连。
+                    if (!(settings.screenshotDetection &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                    ) {
+                        Thread { runCatching { maybeAutoRestoreProjection() } }.start()
+                    }
+                }
             }
         }
         // START_STICKY：服务被杀后系统会重建。
@@ -436,7 +506,7 @@ class MonitorService : Service() {
             val notification = Notification.Builder(this, FocusGuardApp.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_shield)
                 .setContentTitle("AI 守护已中断")
-                .setContentText("点击打开应用，将自动重新请求屏幕录制授权并恢复检测")
+                .setContentText("点击打开应用，重新连接无障碍或屏幕录制授权并恢复检测")
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 // 自动消失：否则它会一直挂在通知栏，和常驻守护通知叠成两条
@@ -627,6 +697,16 @@ class MonitorService : Service() {
         // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）
         runCatching { com.focusguard.app.util.Heartbeat.touch(this, true) }
         runCatching { com.focusguard.app.service.KeeperService.start(this) }
+        // 静音音频保活：守护期间循环播放 1 秒静音，降低被国产 ROM 清后台的概率
+        runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(true) }
+        // 守护态也要有跨进程自愈闹钟（进程被划掉后 AlarmManager 拉起）；
+        // 同时确保 LockGuardService 在位——它承载着闹钟续环和保活巡检。
+        runCatching { com.focusguard.app.service.LockGuardService.ensureRunning(this) }
+        runCatching {
+            com.focusguard.app.service.LockGuardAlarm.ensureScheduled(
+                this, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
+            )
+        }
         heartbeatJob?.cancel()
         heartbeatJob = serviceScope.launch {
             while (isActive) {
@@ -693,6 +773,7 @@ class MonitorService : Service() {
         // 若只是投影丢失（guardEnabled 仍为 true）或仍在锁机，保留它们继续自愈
         if (!settings.guardEnabled && !lockState.isLocked) {
             runCatching { com.focusguard.app.util.Heartbeat.touch(this, false) }
+            runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(false) }
             runCatching { com.focusguard.app.service.KeeperService.stop(this) }
             Thread {
                 runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(applicationContext) }
@@ -1506,6 +1587,22 @@ class MonitorService : Service() {
             .build()
     }
 
+    /** 用户在最近任务里划掉应用：立刻安排自愈并用闹钟兜底（清单 stopWithTask=false）。 */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        Log.d(TAG, "应用任务被移除，安排守护自愈")
+        runCatching {
+            if (settings.guardEnabled || lockState.isLocked) {
+                com.focusguard.app.util.Heartbeat.touch(this, true)
+                com.focusguard.app.service.KeeperService.start(this)
+                com.focusguard.app.service.LockGuardService.ensureRunning(this)
+                // 1 秒后的闹钟独立于进程：即使本进程随即被清，也能把服务拉回来
+                com.focusguard.app.service.LockGuardAlarm.schedule(this, 1_000L)
+                com.focusguard.app.util.SelfHeal.onEntry(this, "monitor-task-removed")
+            }
+        }.onFailure { Log.w(TAG, "任务移除后安排自愈失败：${it.message}") }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         // 服务被系统直接销毁时也要释放投影，否则录屏会话残留到进程结束
@@ -1515,5 +1612,14 @@ class MonitorService : Service() {
         serviceScope.cancel()
         settings.serviceRunning = false
         isRunning = false
+        // 非用户主动停止（guardEnabled 仍为 true）时保留自愈闹钟，
+        // 让 AlarmManager 把检测/授权恢复链路拉回来；主动停止时 guardEnabled 已为 false。
+        if (settings.guardEnabled) {
+            runCatching {
+                com.focusguard.app.service.LockGuardAlarm.ensureScheduled(
+                    this, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
+                )
+            }
+        }
     }
 }

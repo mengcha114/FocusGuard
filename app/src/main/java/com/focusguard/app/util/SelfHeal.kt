@@ -49,6 +49,13 @@ object SelfHeal {
             if (active) {
                 // 双进程守护：锁机/守护期间让独立 :keeper 进程盯主进程心跳
                 com.focusguard.app.service.KeeperService.start(app)
+                // 跨进程自愈闹钟：进程被划掉后由 AlarmManager 拉起。
+                // 守护态同样需要——否则只剩同生共死的 :keeper 和 15 分钟一次的 WorkManager。
+                runCatching {
+                    com.focusguard.app.service.LockGuardAlarm.ensureScheduled(
+                        app, com.focusguard.app.service.LockGuardAlarm.RECOVERY_INTERVAL_MS
+                    )
+                }
             }
             // 重活一律放后台线程：Dhizuku/Shizuku 都是跨进程 Binder IPC，
             // 在 Application.onCreate / 广播 onReceive 主线程同步跑会卡黑屏（3.16.0 实测问题）。
@@ -67,12 +74,15 @@ object SelfHeal {
                             runCatching {
                                 com.focusguard.app.util.GuardShellWatchdog.ensure(app)
                             }
-                            // 守护态但监控服务没跑（进程被杀后）：尝试恢复录屏授权
+                            // 守护态但监控服务没跑（进程被杀后）：无障碍优先恢复，录屏模式再申请授权
                             if (guardOn && !lock.isLocked) {
-                                runCatching { ProjectionRecovery.maybeRestore(app) }
+                                runCatching {
+                                    com.focusguard.app.service.MonitorService.ensureMonitoring(app, "selfheal:$reason")
+                                }
                             }
                         } else {
                             // 既没锁机也不在守护：清理残留的保活组件
+                            runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(false) }
                             runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(app) }
                             runCatching { com.focusguard.app.service.KeeperService.stop(app) }
                         }

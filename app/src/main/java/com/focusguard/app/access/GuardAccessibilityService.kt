@@ -224,6 +224,11 @@ class GuardAccessibilityService : AccessibilityService() {
             Log.w(TAG, "拉起锁机守护失败：${e.message}")
         }
         runCatching { com.focusguard.app.util.SelfHeal.onEntry(this, "a11y") }
+        // 进程被杀后无障碍会重新绑定；此时优先用无障碍截图直接恢复检测，
+        // 不让本次恢复退回到需要用户再次确认的 MediaProjection 授权。
+        runCatching {
+            com.focusguard.app.service.MonitorService.ensureMonitoring(this, "a11y-connected")
+        }
         // 无障碍晚于录屏授权弹窗连上时，仍能补点「立即开始」
         if (com.focusguard.app.enforce.ProjectionConsent.isArmed()) {
             beginProjectionConsentClick()

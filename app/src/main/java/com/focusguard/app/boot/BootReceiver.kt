@@ -139,38 +139,52 @@ class BootReceiver : BroadcastReceiver() {
                 settings.screenCaptureGranted = false
                 Log.d(TAG, "重启后已清除屏幕录制授权标志（令牌无法跨重启保留）")
             }
-            if (settings.serviceRunning) {
+            if (settings.serviceRunning || settings.guardEnabled) {
                 // 开机自动恢复守护（默认开，可在设置里关）：
                 // 把主界面拉起来并带一个标记，由界面在**完全就绪之后**再请求录屏授权
                 //（绝不在 onCreate 里弹授权框——v3.11.19 修过的闪退就是那条路径）。
                 // 被系统拦（后台启动限制 / 自启动管理）时退回「点通知恢复」。
                 var launched = false
                 if (settings.autoResumeGuardOnBoot && !lockState.isLocked) {
-                    launched = runCatching {
-                        app.startActivity(
-                            android.content.Intent(
-                                app, com.focusguard.app.MainActivity::class.java
-                            ).apply {
-                                addFlags(
-                                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                )
-                                putExtra(
-                                    com.focusguard.app.MainActivity.EXTRA_AUTO_RESUME_GUARD, true
-                                )
+                    if (settings.screenshotDetection &&
+                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                    ) {
+                        // 截图识别走无障碍，不需要录屏授权，也不需要打开界面：
+                        // 无障碍重连后会直接恢复检测（SelfHeal/GuardAccessibilityService 兜底）。
+                        if (com.focusguard.app.util.PermissionChecker.isAccessibilityEnabled(app)) {
+                            runCatching {
+                                com.focusguard.app.service.MonitorService.ensureMonitoring(app, "boot")
                             }
-                        )
-                        com.focusguard.app.util.StartupTrace.mark(app, "boot.autoResumeLaunch")
-                        true
-                    }.getOrDefault(false)
-                    if (launched) {
-                        Log.d(TAG, "已拉起主界面自动恢复守护")
-                        // 「没抛异常」不等于「界面真的起来了」：后台 startActivity 被
-                        // 系统（BAL 限制）或自启动管理拦下时**不抛异常、什么都不发生**，
-                        // 于是重启后守护静默停摆、用户以为已经恢复。1.5 秒后校验一次。
-                        verifyLaunchedLater(app, goAsync())
+                            launched = true
+                            Log.d(TAG, "截屏识别模式：等待无障碍重连后自动恢复，不拉起主界面")
+                        }
                     } else {
-                        Log.w(TAG, "自动拉起主界面失败（系统限制），退回通知提醒")
+                        launched = runCatching {
+                            app.startActivity(
+                                android.content.Intent(
+                                    app, com.focusguard.app.MainActivity::class.java
+                                ).apply {
+                                    addFlags(
+                                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    )
+                                    putExtra(
+                                        com.focusguard.app.MainActivity.EXTRA_AUTO_RESUME_GUARD, true
+                                    )
+                                }
+                            )
+                            com.focusguard.app.util.StartupTrace.mark(app, "boot.autoResumeLaunch")
+                            true
+                        }.getOrDefault(false)
+                        if (launched) {
+                            Log.d(TAG, "已拉起主界面自动恢复守护")
+                            // 「没抛异常」不等于「界面真的起来了」：后台 startActivity 被
+                            // 系统（BAL 限制）或自启动管理拦下时**不抛异常、什么都不发生**，
+                            // 于是重启后守护静默停摆、用户以为已经恢复。1.5 秒后校验一次。
+                            verifyLaunchedLater(app, goAsync())
+                        } else {
+                            Log.w(TAG, "自动拉起主界面失败（系统限制），退回通知提醒")
+                        }
                     }
                 }
                 if (!launched) notifyReopen(app)
@@ -239,7 +253,7 @@ class BootReceiver : BroadcastReceiver() {
                 // 重启后这条必须一直留着直到用户处理（此前 60 秒就消失，容易错过）
                 .setSmallIcon(com.focusguard.app.R.drawable.ic_shield)
                 .setContentTitle("重启后需要恢复 AI 检测")
-                .setContentText("屏幕录制授权重启后必须重新确认：点这里一键恢复（锁机守护不受影响）")
+                .setContentText("点这里重新连接无障碍或屏幕录制授权并恢复检测（锁机守护不受影响）")
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .build()

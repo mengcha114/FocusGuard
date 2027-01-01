@@ -77,6 +77,14 @@ class GuardWatchdogWorker(
             runCatching { com.focusguard.app.util.SelfHeal.onEntry(context, "worker") }
             val lockState = LockState(context)
 
+            // 普通守护态也要兜底：WorkManager 周期虽慢，但配合自愈闹钟至少能恢复
+            // 被划掉/被系统清理后的监控链路。
+            if (com.focusguard.app.data.Settings(context).guardEnabled && !lockState.isLocked) {
+                runCatching {
+                    com.focusguard.app.service.MonitorService.ensureMonitoring(context, "worker")
+                }
+            }
+
             // 1. 锁机守护服务未运行 → 重启
             if (!LockGuardService.isRunning) {
                 Log.d(TAG, "检测到锁机守护未运行，重新启动")

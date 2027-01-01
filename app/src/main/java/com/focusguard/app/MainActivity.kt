@@ -1584,6 +1584,15 @@ class MainActivity : ComponentActivity() {
                     com.focusguard.app.util.StartupTrace.mark(this, "main.autoResumeSkip $skip")
                     return@postDelayed
                 }
+                if (appSettings.screenshotDetection &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ) {
+                    // 无障碍截图不依赖录屏令牌。等无障碍重连后由 ensureMonitoring
+                    // 直接恢复，不要走 startGuard 的共享屏幕兜底去弹授权框。
+                    com.focusguard.app.util.StartupTrace.mark(this, "main.autoResumeA11y")
+                    com.focusguard.app.service.MonitorService.ensureMonitoring(this, "auto-resume")
+                    return@postDelayed
+                }
                 com.focusguard.app.util.StartupTrace.mark(this, "main.autoResumeStart")
                 startGuard()
             }, 800L)
@@ -1594,11 +1603,22 @@ class MainActivity : ComponentActivity() {
         // ② 用户自己打开应用，而守护本应在跑、却因授权丢失停下了（guardEnabled 仍为 true）。
         // 每个进程最多主动弹一次，避免用户点「拒绝」后一回到界面就又弹 → 死循环。
         if (!autoResumePending && !projectionRestoreRequested) {
+            if (appSettings.guardEnabled && appSettings.screenshotDetection &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                !com.focusguard.app.service.MonitorService.isRunning &&
+                !startupSafeMode && !isLockActiveNow()
+            ) {
+                // 截屏识别模式：只尝试用无障碍恢复，绝不自动弹录屏授权。
+                runCatching {
+                    com.focusguard.app.service.MonitorService.ensureMonitoring(this, "main-resume")
+                }
+            }
             val shouldRestore = pendingProjectionRestore || appSettings.guardEnabled
             pendingProjectionRestore = false
             if (shouldRestore && !startupSafeMode && !isLockActiveNow() &&
                 !com.focusguard.app.service.MonitorService.isRunning &&
-                appSettings.autoGrantProjection && appSettings.apiKey.isNotBlank()
+                appSettings.autoGrantProjection && appSettings.apiKey.isNotBlank() &&
+                !(appSettings.screenshotDetection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             ) {
                 projectionRestoreRequested = true
                 android.os.Handler(mainLooper).postDelayed({

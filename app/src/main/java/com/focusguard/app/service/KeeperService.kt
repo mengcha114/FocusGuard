@@ -89,6 +89,13 @@ class KeeperService : Service() {
         }
     }
 
+    /** 任务卡片被划掉：先发复活广播并用闹钟兜底（本进程可能马上被清）。 */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        runCatching { sendBroadcast(Intent(ACTION_KEEPER_REVIVE).setPackage(packageName)) }
+        runCatching { LockGuardAlarm.schedule(applicationContext, 1_000L) }
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
         super.onDestroy()
@@ -128,11 +135,11 @@ class KeeperReviveReceiver : BroadcastReceiver() {
             com.focusguard.app.util.Heartbeat.touch(app, ls.isLocked || guardOn)
             if (ls.isLocked) {
                 com.focusguard.app.service.LockGuardService.start(app)
-            } else if (guardOn && !com.focusguard.app.service.MonitorService.isRunning) {
-                // 守护态被 Keeper 拉回但检测服务没起来：尝试恢复录屏授权
-                // （含节流；有悬浮窗权限时允许后台拉起界面，不行由外置看门狗 am start）
+            } else if (guardOn) {
+                // 守护态被 Keeper 拉回但检测链路不健康：无障碍优先恢复，
+                // 共享屏幕模式才走后台授权界面（含节流）。
                 runCatching {
-                    com.focusguard.app.util.ProjectionRecovery.maybeRestore(app)
+                    com.focusguard.app.service.MonitorService.ensureMonitoring(app, "keeper-revive")
                 }
             }
         }
