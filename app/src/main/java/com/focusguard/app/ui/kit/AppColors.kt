@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import ui.feice.mochi.theme.MochiColorScheme
 
+/** 统一处理 “未指定颜色” 的哨兵值。 */
+internal fun Color.appOrElse(fallback: Color): Color = if (this == Color.Unspecified) fallback else this
+
 /**
  * 统一语义色板：三个组件库的颜色都映射到这里。
  * 页面与自绘组件只依赖 AppTheme.colors，不直接读 MaterialTheme。

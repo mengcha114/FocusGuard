@@ -54,8 +54,8 @@ fun AppThemeRoot(content: @Composable () -> Unit) {
     val context = LocalContext.current
     AppUiState.ensureLoaded(context)
     ThemeState.ensureLoaded(context)
-    val latestContent by rememberUpdatedState(content)
-    val appContent = remember { movableContentOf { latestContent() } }
+    val latestContent = rememberUpdatedState(content)
+    val appContent = remember { movableContentOf { latestContent.value() } }
 
     when (AppUiState.kit) {
         AppUiKit.FOCUS -> {
