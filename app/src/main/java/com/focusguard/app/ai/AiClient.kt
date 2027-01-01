@@ -2,15 +2,23 @@ package com.focusguard.app.ai
 
 import android.util.Base64
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class AiResult(
     val classification: String = "NEUTRAL", // STUDY_WORK / ENTERTAINMENT / NEUTRAL
@@ -165,6 +173,36 @@ class AiClient {
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
+
+    /**
+     * 可取消的 OkHttp 调用。
+     *
+     * 原来用阻塞的 execute()：AiQuestionCheck 的 withTimeoutOrNull(3s) 根本打断不了
+     * 正在连接的 Socket，日志因此要等 20 秒连接超时后才冒出
+     * “Timed out waiting for 3000 ms”。改走 enqueue + invokeOnCancellation(call.cancel())，
+     * 超时/页面销毁时能真正取消网络请求。
+     */
+    private suspend fun executeCancellable(client: OkHttpClient, request: Request): Response =
+        suspendCancellableCoroutine { cont ->
+            val call = client.newCall(request)
+            cont.invokeOnCancellation {
+                runCatching { call.cancel() }
+            }
+            try {
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        if (cont.isActive) cont.resume(response)
+                        else runCatching { response.close() }
+                    }
+                })
+            } catch (e: Exception) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+        }
 
     suspend fun analyzeScreen(
         imageBytes: ByteArray,
@@ -491,7 +529,7 @@ class AiClient {
             var lastError: String? = null
             repeat(2) { attempt ->
                 try {
-                    val result = client.newCall(request).execute().use { resp ->
+                    val result = executeCancellable(client, request).use { resp ->
                         val respBody = resp.body?.string().orEmpty()
                         if (!resp.isSuccessful) {
                             recordDiagnostic("对话 HTTP ${resp.code} 响应=${respBody.take(200)}")
@@ -516,6 +554,9 @@ class AiClient {
                     } else {
                         result
                     }
+                } catch (e: CancellationException) {
+                    // 真正的超时/页面取消：交回调用方，别伪装成网络失败写进检测日志
+                    throw e
                 } catch (e: Exception) {
                     lastError = e.message
                     if (attempt == 0) {
@@ -528,6 +569,8 @@ class AiClient {
             Log.e(TAG, "对话失败", lastError?.let { RuntimeException(it) } ?: RuntimeException("unknown"))
             recordDiagnostic("对话失败 $lastError")
             "请求失败：$lastError"
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "对话失败", e)
             recordDiagnostic("对话失败 ${e.message}")
@@ -615,7 +658,7 @@ class AiClient {
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            testClient.newCall(request).execute().use { resp ->
+            executeCancellable(testClient, request).use { resp ->
                 val respBody = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     recordDiagnostic("连接测试 HTTP ${resp.code} 响应=${respBody.take(200)}")
@@ -647,12 +690,18 @@ class AiClient {
                 recordDiagnostic("连接测试成功 模型=$model 协议=$apiFormat")
                 done(true, "连接成功")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             recordDiagnostic("连接测试失败 ${e.message}")
             val hint = when {
                 e is java.net.SocketTimeoutException -> "连接超时，请检查网络或地址"
                 e is java.net.UnknownHostException -> "域名解析失败，请检查地址"
                 e is java.net.ConnectException -> "无法连接，请检查地址与网络"
+                e is javax.net.ssl.SSLException ->
+                    "TLS 握手失败（连接被重置/拦截），请切换网络或稍后重试"
+                e is java.io.IOException ->
+                    "网络连接中断（${e.javaClass.simpleName}），请检查网络或稍后重试"
                 else -> e.message ?: "未知错误"
             }
             done(false, hint)
