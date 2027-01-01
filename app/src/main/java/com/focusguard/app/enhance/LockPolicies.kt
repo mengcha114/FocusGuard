@@ -1166,20 +1166,21 @@ object LockPolicies {
      */
     fun forceUnfreezeAllSuspended(context: Context): Pair<Int, Int> {
         val app = context.applicationContext
-        // 被「隐藏」的破解工具也要一起恢复：隐藏记录（KEY_HIDDEN）丢了的话，
-        // 只有这里能救回来（suspendedOnDevice 看不到隐藏状态）。
+        // 冻结和隐藏都要处理：被「隐藏」的应用不在 suspendedOnDevice 里，
+        // 之前这里只解挂起，所以陌生人守卫/破解工具隐藏过的应用会留下。
+        val hiddenBefore = runCatching { CrackGuard.hiddenCount(app) }.getOrDefault(0) +
+            runCatching {
+                com.focusguard.app.enforce.LockTopGuard.hiddenCount(app)
+            }.getOrDefault(0)
+        // 陌生人守卫的隐藏记录以前只在内存里，进程一死就丢；现在它会持久化，
+        // 并且在这里统一恢复（同时处理它记在 KEY_BLOCK_FROZEN 里的挂起）。
+        runCatching { com.focusguard.app.enforce.LockTopGuard.releaseAll(app) }
         runCatching { CrackGuard.revertHide(app) }
         val targets = suspendedOnDevice(app)
-        if (targets.isEmpty()) {
-            prefs(app).edit()
-                .putStringSet(KEY_SUSPENDED, emptySet()).putString(KEY_SUSPENDED_BY, "")
-                .putStringSet(KEY_PERSIST, emptySet()).putString(KEY_PERSIST_BY, "")
-                .putStringSet(KEY_BLOCK_FROZEN, emptySet()).putString(KEY_BLOCK_FROZEN_BY, "")
-                .apply()
-            return 0 to 0
+        if (targets.isNotEmpty()) {
+            DhizukuEnhancer.setPackagesSuspended(app, targets, false)
+            ShizukuEnhancer.suspendPackages(targets, false)
         }
-        DhizukuEnhancer.setPackagesSuspended(app, targets, false)
-        ShizukuEnhancer.suspendPackages(targets, false)
         val left = suspendedOnDevice(app)
         if (left.isEmpty()) {
             prefs(app).edit()
@@ -1188,7 +1189,13 @@ object LockPolicies {
                 .putStringSet(KEY_BLOCK_FROZEN, emptySet()).putString(KEY_BLOCK_FROZEN_BY, "")
                 .apply()
         }
-        return (targets.size - left.size) to left.size
+        val hiddenLeft = runCatching { CrackGuard.hiddenCount(app) }.getOrDefault(0) +
+            runCatching {
+                com.focusguard.app.enforce.LockTopGuard.hiddenCount(app)
+            }.getOrDefault(0)
+        val hiddenFreed = (hiddenBefore - hiddenLeft).coerceAtLeast(0)
+        val suspendedFreed = (targets.size - left.size).coerceAtLeast(0)
+        return (suspendedFreed + hiddenFreed) to (left.size + hiddenLeft)
     }
 
     /**

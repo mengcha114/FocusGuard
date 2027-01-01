@@ -303,8 +303,17 @@ object CrackGuard {
         val app = context.applicationContext
         val hidden = prefs(app).getStringSet(KEY_HIDDEN, emptySet()).orEmpty()
         if (hidden.isEmpty()) return
+        // Dhizuku 不可用时无法验证是否真的恢复；此时保留记录，等恢复权限后重试。
+        // 之前直接按 isApplicationHidden 的结果清记录，而该函数在 Dhizuku 未就绪时
+        // 恒返回 false，会把仍隐藏的应用从记录里抹掉，导致“一键解冻”再也找不到它们。
+        if (!DhizukuEnhancer.ensureReady(app)) {
+            Log.w(TAG, "隐藏应用恢复跳过：Dhizuku 未就绪，保留 ${hidden.size} 个记录")
+            return
+        }
         DhizukuEnhancer.setApplicationHidden(app, hidden, false)
-        val left = hidden.filter { DhizukuEnhancer.isApplicationHidden(app, it) }.toSet()
+        val left = hidden.filter { pkg ->
+            runCatching { DhizukuEnhancer.isApplicationHidden(app, pkg) }.getOrDefault(true)
+        }.toSet()
         prefs(app).edit().putStringSet(KEY_HIDDEN, left).apply()
         Log.d(TAG, if (left.isEmpty()) "已恢复全部隐藏的破解工具" else "仍有 ${left.size} 个未恢复，稍后重试")
     }

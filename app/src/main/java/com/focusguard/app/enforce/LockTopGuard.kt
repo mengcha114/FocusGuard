@@ -29,6 +29,8 @@ import java.util.concurrent.Executors
 object LockTopGuard {
 
     private const val TAG = "LockTopGuard"
+    private const val PREFS = "lock_top_guard"
+    private const val KEY_HIDDEN = "hidden_by_stranger_guard"
 
     /** 同一个包要被顶回几次才升级为冻结。 */
     // 锁机期间"什么都不让干"：盖上来第一次就处理，不再给第二次机会
@@ -73,6 +75,28 @@ object LockTopGuard {
         java.util.Collections.synchronizedSet(LinkedHashSet<String>())
     private val hiddenByUs =
         java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
+    private fun hiddenPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun readHidden(context: Context): Set<String> =
+        hiddenPrefs(context).getStringSet(KEY_HIDDEN, emptySet()).orEmpty()
+
+    /** 记录一个被本机制隐藏的包；进程被杀后仍能靠持久记录恢复，避免永久隐藏。 */
+    private fun rememberHidden(context: Context, pkg: String) {
+        synchronized(hiddenByUs) {
+            hiddenByUs.add(pkg)
+            hiddenPrefs(context).edit()
+                .putStringSet(KEY_HIDDEN, readHidden(context) + pkg)
+                .apply()
+        }
+    }
+
+    /** 当前仍由陌生人守卫隐藏、尚待恢复的应用（含跨进程记录）。 */
+    fun hiddenPackages(context: Context): Set<String> =
+        readHidden(context) + synchronized(hiddenByUs) { hiddenByUs.toSet() }
+
+    fun hiddenCount(context: Context): Int = hiddenPackages(context).size
     @Volatile private var failCount = 0
     @Volatile private var failUntil = 0L
 
@@ -165,7 +189,7 @@ object LockTopGuard {
                 .getOrDefault(false)
         ) {
             if (com.focusguard.app.enhance.ShizukuEnhancer.isRunning(pkg) != true) {
-                hiddenByUs.add(pkg)
+                rememberHidden(app, pkg)
                 report(app, pkg, "已隐藏(Dhizuku)：应用已从系统移除，锁机结束自动恢复")
                 return
             }
@@ -200,16 +224,30 @@ object LockTopGuard {
     fun releaseAll(context: Context) {
         val app = context.applicationContext
         val frozen = synchronized(frozenByUs) { frozenByUs.toList() }
-        val hidden = synchronized(hiddenByUs) { hiddenByUs.toList() }
+        val hidden = hiddenPackages(app)
         frozen.forEach { pkg -> runCatching { LockPolicies.releaseBlock(app, pkg) } }
-        hidden.forEach { pkg ->
-            runCatching { DhizukuEnhancer.setApplicationHidden(app, setOf(pkg), false) }
+        if (hidden.isNotEmpty()) {
+            // Dhizuku 没就绪时不能把记录当成“已恢复”——否则应用还隐藏着，记录却丢了。
+            // 只有确认 Dhizuku 可用、且逐包验证已不再隐藏，才从持久记录里移除。
+            val ready = runCatching { DhizukuEnhancer.ensureReady(app) }.getOrDefault(false)
+            if (ready) {
+                hidden.forEach { pkg ->
+                    runCatching { DhizukuEnhancer.setApplicationHidden(app, setOf(pkg), false) }
+                }
+            }
+            val left = if (!ready) hidden else hidden.filter { pkg ->
+                runCatching { DhizukuEnhancer.isApplicationHidden(app, pkg) }.getOrDefault(true)
+            }.toSet()
+            synchronized(hiddenByUs) {
+                hiddenByUs.clear()
+                hiddenByUs.addAll(left)
+                hiddenPrefs(app).edit().putStringSet(KEY_HIDDEN, left).apply()
+            }
         }
         if (frozen.isNotEmpty() || hidden.isNotEmpty()) {
             Log.d(TAG, "已还原 ${frozen.size} 个冻结 / ${hidden.size} 个隐藏")
         }
         frozenByUs.clear()
-        hiddenByUs.clear()
         strikes.clear()
         lastActionAt.clear()
         failCount = 0

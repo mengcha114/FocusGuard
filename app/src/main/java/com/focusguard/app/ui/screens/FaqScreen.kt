@@ -84,7 +84,9 @@ fun FaqScreen(onBack: () -> Unit) {
                                             com.focusguard.app.enhance.LockPolicies
                                                 .forceUnfreezeAllSuspended(context.applicationContext)
                                         }.getOrDefault(0 to 0)
-                                        unfreezeResult = "已解开 $freed 个，仍剩 $left 个"
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            unfreezeResult = "已解开 $freed 个，仍剩 $left 个"
+                                        }
                                     }.start()
                                 }) { Text("一键解冻全部", fontSize = 13.sp) }
                                 unfreezeResult?.let {
