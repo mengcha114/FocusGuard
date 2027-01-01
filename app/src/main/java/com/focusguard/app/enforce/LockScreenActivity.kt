@@ -1830,15 +1830,7 @@ private fun LockMemoCard(accent: Color, palette: com.focusguard.app.ui.theme.Foc
     // 无待办时不占位置，保持锁机页简洁
     if (pending.isEmpty()) return
 
-    Box(
-        modifier = (if (isFocusKit) Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.card.copy(alpha = 0.6f))
-            .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-        else Modifier.fillMaxWidth().inkCard())
-            .padding(horizontal = 18.dp, vertical = 15.dp)
-    ) {
+    val body: @Composable () -> Unit = {
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1928,8 +1920,25 @@ private fun LockMemoCard(accent: Color, palette: com.focusguard.app.ui.theme.Foc
                     color = palette.faint
                 )
             }
+                }
+    }
+    if (isFocusKit) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.card.copy(alpha = 0.6f))
+                .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 18.dp, vertical = 15.dp)
+        ) { body() }
+    } else {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp)
+            ) { body() }
         }
     }
+
 }
 
 @Composable
@@ -1940,17 +1949,26 @@ private fun MiniStat(
     palette: com.focusguard.app.ui.theme.FocusColors.Palette
 ) {
     val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
-    Column(
-        modifier = (if (isFocusKit) Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.card.copy(alpha = 0.6f))
-            .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-        else Modifier.inkCard())
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    val body: @Composable () -> Unit = {
         Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = accent)
         Text(label, fontSize = 10.sp, color = palette.haze)
+    }
+    if (isFocusKit) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.card.copy(alpha = 0.6f))
+                .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) { body() }
+    } else {
+        Card(modifier = Modifier) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) { body() }
+        }
     }
 }
 
@@ -1961,28 +1979,39 @@ private fun UnlockCard(
     content: @Composable () -> Unit
 ) {
     val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
-    Box(
-        modifier = (if (isFocusKit) Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.card.copy(alpha = 0.6f))
-            .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-        else Modifier.fillMaxWidth().inkCard())
-            .padding(18.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+    val body: @Composable () -> Unit = {
+        Text(
+            text = "解锁方式",
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.haze
+        )
+        Spacer(Modifier.height(12.dp))
+        content()
+    }
+    if (isFocusKit) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.card.copy(alpha = 0.6f))
+                .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                .padding(18.dp)
         ) {
-            Text(
-                text = "解锁方式",
-                fontSize = 10.sp,
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.haze
-            )
-            Spacer(Modifier.height(12.dp))
-            content()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) { body() }
+        }
+    } else {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) { body() }
         }
     }
 }

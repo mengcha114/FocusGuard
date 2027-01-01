@@ -162,23 +162,58 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Text("设置", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.onBackground)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showPermissions = true }) {
-                Text("权限设置", fontSize = 13.sp)
+        if (LocalAppUiKit.current == AppUiKit.FOCUS) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("设置", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.onBackground)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showPermissions = true }) {
+                    Text("权限设置", fontSize = 13.sp)
+                }
+            }
+            // 版本号就放在标题下：排查"改了但没效果"时第一眼就能确认装的是哪一版
+            Text(
+                text = "专注卫士 v" + com.focusguard.app.BuildConfig.VERSION_NAME +
+                    " (vc" + com.focusguard.app.BuildConfig.VERSION_CODE + ")",
+                fontSize = 11.sp,
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "设置",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppTheme.colors.onBackground
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "专注卫士 v" + com.focusguard.app.BuildConfig.VERSION_NAME +
+                        " (vc" + com.focusguard.app.BuildConfig.VERSION_CODE + ")",
+                    fontSize = 12.sp,
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
+                )
+            }
+            // 库设计里“权限设置”应是一条可点击的设置行，而不是标题右侧的小按钮。
+            Card(modifier = Modifier.fillMaxWidth()) {
+                if (LocalAppUiKit.current == AppUiKit.MIUIX) {
+                    top.yukonga.miuix.kmp.extra.SuperArrow(
+                        title = "权限设置",
+                        summary = "无障碍 / 悬浮窗 / 录屏等授权",
+                        onClick = { showPermissions = true }
+                    )
+                } else {
+                    MochiListRow(
+                        title = "权限设置",
+                        subtitle = "无障碍 / 悬浮窗 / 录屏等授权",
+                        chevron = true,
+                        onClick = { showPermissions = true }
+                    )
+                }
             }
         }
-        // 版本号就放在标题下：排查"改了但没效果"时第一眼就能确认装的是哪一版
-        Text(
-            text = "专注卫士 v" + com.focusguard.app.BuildConfig.VERSION_NAME +
-                " (vc" + com.focusguard.app.BuildConfig.VERSION_CODE + ")",
-            fontSize = 11.sp,
-            color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
-        )
 
         // ═══════ 分组一：AI 检测 ═══════
         SettingsGroupHeader("AI 检测")

@@ -356,26 +356,13 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
         ).value
     } else 0f
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (isFocus) Modifier
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accent.copy(alpha = 0.20f),
-                                scheme.surfaceVariant.copy(alpha = 0.55f)
-                            )
-                        )
-                    )
-                    .then(Modifier.inkCardCompatBorder())
-                else Modifier.inkCard()
-            )
-            .padding(20.dp)
-    ) {
+    val content: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
         Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val stroke = 9.dp.toPx()
@@ -456,6 +443,25 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
                 )
             }
         }
+            }
+    }
+    if (isFocus) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            accent.copy(alpha = 0.20f),
+                            scheme.surfaceVariant.copy(alpha = 0.55f)
+                        )
+                    )
+                )
+                .then(Modifier.inkCardCompatBorder())
+        ) { content() }
+    } else {
+        Card(modifier = Modifier.fillMaxWidth()) { content() }
     }
 }
 
