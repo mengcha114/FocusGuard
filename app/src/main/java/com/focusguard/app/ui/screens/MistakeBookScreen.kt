@@ -83,6 +83,7 @@ fun MistakeBookScreen(onBack: () -> Unit) {
     var selectMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Int>()) }
     var redo by remember { mutableStateOf<List<MistakeRecord>?>(null) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     // 重做界面（带草稿纸）
     redo?.let { list ->
@@ -130,7 +131,7 @@ fun MistakeBookScreen(onBack: () -> Unit) {
                     TextButton(onClick = { selectMode = true }) {
                         Text("批量", fontSize = 12.sp, color = palette.accent)
                     }
-                    TextButton(onClick = { store.clear(); items = emptyList(); open = -1; selected = emptySet() }) {
+                    TextButton(onClick = { showClearConfirm = true }) {
                         Text("清空", fontSize = 12.sp, color = palette.haze)
                     }
                 }
@@ -254,6 +255,33 @@ fun MistakeBookScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("清空错题本") },
+            text = {
+                Text(
+                    "确定要清空全部错题吗？清空后无法恢复。",
+                    fontSize = 14.sp,
+                    color = AppTheme.colors.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.clear()
+                    items = emptyList()
+                    open = -1
+                    selected = emptySet()
+                    selectMode = false
+                    showClearConfirm = false
+                }) { Text("清空", color = AppTheme.colors.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+            }
+        )
     }
 }
 
