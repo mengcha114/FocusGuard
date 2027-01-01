@@ -88,8 +88,8 @@ fun AppPickerDialog(
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    singleLine = true
-                )
+                    singleLine = true, placeholderText = "搜索应用名或包名"
+)
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

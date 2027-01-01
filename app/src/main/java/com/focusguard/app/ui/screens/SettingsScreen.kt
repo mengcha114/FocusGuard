@@ -190,23 +190,23 @@ fun SettingsScreen(
                 label = { Text("API 地址") },
                 placeholder = { Text("https://api.moonshot.cn/v1") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable
-            )
+                enabled = apiEditable, labelText = "API 地址", placeholderText = "https://api.moonshot.cn/v1"
+)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = apiKey, onValueChange = { apiKey = it; apiTestMessage = null },
                 label = { Text("API 密钥") }, placeholder = { Text("sk-...") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable
-            )
+                enabled = apiEditable, labelText = "API 密钥", placeholderText = "sk-..."
+)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = modelName, onValueChange = { modelName = it; apiTestMessage = null },
                 label = { Text("模型名称") },
                 placeholder = { Text("moonshot-v1-8k-vision-preview") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable
-            )
+                enabled = apiEditable, labelText = "模型名称", placeholderText = "moonshot-v1-8k-vision-preview"
+)
             Spacer(Modifier.height(10.dp))
 
             // ── 测试连接 / 锁定状态 ─────────────────────
@@ -337,8 +337,8 @@ fun SettingsScreen(
                 label = { Text("AI 提醒风格（可选）") },
                 placeholder = { Text("例如：检测到娱乐时，用猫娘的口吻撒娇提醒我休息（留空则不设置风格）") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                minLines = 3
-            )
+                minLines = 3, labelText = "AI 提醒风格（可选）", placeholderText = "例如：检测到娱乐时，用猫娘的口吻撒娇提醒我休息（留空则不设置风格）"
+)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "附加到 AI 检测提示词末尾",
@@ -363,8 +363,8 @@ fun SettingsScreen(
                 label = { Text("自定义敏感应用（可选）") },
                 placeholder = { Text("包名或应用名片段，逗号分隔，例如：notion, 密码本") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                minLines = 2
-            )
+                minLines = 2, labelText = "自定义敏感应用（可选）", placeholderText = "包名或应用名片段，逗号分隔，例如：notion, 密码本"
+)
             Spacer(Modifier.height(10.dp))
             // ── 可选的隐私加固项（都可在设置里开关） ──
             TokenSavingToggle(
@@ -423,8 +423,8 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = intervalMinutes, onValueChange = { intervalMinutes = it },
                 label = { Text("基础检测间隔（分钟）") },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
-            )
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "基础检测间隔（分钟）"
+)
             Spacer(Modifier.height(8.dp))
             Text("置信度阈值: ${(confidenceThreshold * 100).toInt()}%", color = AppTheme.colors.onBackground, fontSize = 14.sp)
             Slider(
@@ -435,8 +435,8 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = consecutiveViolations, onValueChange = { consecutiveViolations = it },
                 label = { Text("连续违规触发次数") },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
-            )
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "连续违规触发次数"
+)
             Spacer(Modifier.height(8.dp))
             // 截屏识别：默认用无障碍截图（不建常驻录屏会话）
             // 切换「截屏识别」后自动重启守护；关掉时需要重新拿共享屏幕授权
@@ -641,8 +641,8 @@ fun SettingsScreen(
                 label = { Text("每日最大 AI 调用次数（0 = 不限制）") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                enabled = tokenSavingEnabled
-            )
+                enabled = tokenSavingEnabled, labelText = "每日最大 AI 调用次数（0 = 不限制）"
+)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "达到上限后退化为本地规则判定，功能不中断",
@@ -985,8 +985,8 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 90.dp),
-                shape = RoundedCornerShape(12.dp)
-            )
+                shape = RoundedCornerShape(12.dp), labelText = "每行一条，留空使用内置箴言", placeholderText = "例如：\n自律给我自由\n拒绝拖延，立刻行动"
+)
 
             Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = AppTheme.colors.outline.copy(alpha = 0.25f))

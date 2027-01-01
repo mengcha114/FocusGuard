@@ -1059,8 +1059,8 @@ private fun MemoEditorDialog(
                     shape = RoundedCornerShape(12.dp),
                     singleLine = false,
                     minLines = 1,
-                    maxLines = 3
-                )
+                    maxLines = 3, labelText = "事项内容", placeholderText = "例如：完成数学作业第三章"
+)
 
                 Text("优先级", fontSize = 12.sp, color = palette.haze)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

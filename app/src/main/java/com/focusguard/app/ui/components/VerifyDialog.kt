@@ -222,8 +222,8 @@ fun VerifyDialog(
                             label = { Text("你的答案") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                            shape = RoundedCornerShape(12.dp), labelText = "你的答案"
+)
                     }
                 }
                 feedback?.let {

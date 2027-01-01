@@ -307,8 +307,8 @@ private fun RedoQuestions(
                 onValueChange = { picked = it },
                 label = { Text("输入答案") },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = submitted == null
-            )
+                enabled = submitted == null, labelText = "输入答案"
+)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

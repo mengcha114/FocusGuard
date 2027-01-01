@@ -412,8 +412,8 @@ private fun MinutesField(
         shape = RoundedCornerShape(14.dp),
         singleLine = true,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-    )
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = label
+)
 }
 
 /**

@@ -37,9 +37,13 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.basic.MochiSlider
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.theme.MochiTheme
 
 @Immutable
 data class AppSwitchColors(
@@ -230,6 +234,9 @@ fun OutlinedTextField(
     textStyle: TextStyle? = null,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
+    /** 库模式显示用的纯文本标签/占位（Material3 模式仍用上面的可组合 label/placeholder）。 */
+    labelText: String? = null,
+    placeholderText: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     prefix: @Composable (() -> Unit)? = null,
@@ -243,10 +250,45 @@ fun OutlinedTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     interactionSource: MutableInteractionSource? = null,
-    shape: Shape = RoundedCornerShape(4.dp),
+    shape: Shape? = null,
     colors: TextFieldColors = M3OutlinedTextFieldDefaults.colors(),
 ) {
+    when (LocalAppUiKit.current) {
+        AppUiKit.MOCHI -> {
+            val label = labelText
+            val ph = placeholderText
+            MochiTextField(
+                value = value, onValueChange = onValueChange, modifier = modifier,
+                placeholder = if (label == null) (ph ?: "") else (ph ?: ""),
+                enabled = enabled, singleLine = singleLine, maxLines = maxLines,
+                keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+                shape = shape ?: ui.feice.mochi.basic.MochiTextFieldDefaults.Shape,
+                textStyle = textStyle ?: MochiTheme.textStyles.body,
+                leading = leadingIcon, trailing = trailingIcon,
+                supportingText = label
+            )
+            return
+        }
+        AppUiKit.MIUIX -> {
+            val label = labelText
+            val ph = placeholderText
+            MiuixTextField(
+                value = value, onValueChange = onValueChange, modifier = modifier,
+                enabled = enabled, readOnly = readOnly,
+                label = label ?: ph ?: "",
+                useLabelAsPlaceholder = label == null && ph != null,
+                textStyle = textStyle ?: MiuixTheme.textStyles.main,
+                keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+                leadingIcon = leadingIcon, trailingIcon = trailingIcon,
+                singleLine = singleLine, maxLines = maxLines, minLines = minLines,
+                visualTransformation = visualTransformation
+            )
+            return
+        }
+        AppUiKit.FOCUS -> Unit
+    }
     val style = textStyle ?: M3LocalTextStyle.current
+    val m3Shape = shape ?: RoundedCornerShape(4.dp)
     M3OutlinedTextField(
         value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
         readOnly = readOnly, textStyle = style, label = label, placeholder = placeholder,
@@ -254,6 +296,6 @@ fun OutlinedTextField(
         supportingText = supportingText, isError = isError,
         visualTransformation = visualTransformation, keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions, singleLine = singleLine, maxLines = maxLines,
-        minLines = minLines, interactionSource = interactionSource, shape = shape, colors = colors
+        minLines = minLines, interactionSource = interactionSource, shape = m3Shape, colors = colors
     )
 }

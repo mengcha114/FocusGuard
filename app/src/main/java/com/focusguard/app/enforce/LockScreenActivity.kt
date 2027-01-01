@@ -2111,8 +2111,8 @@ private fun FriendUnlockSection(
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
             shape = RoundedCornerShape(10.dp),
-            singleLine = true
-        )
+            singleLine = true, labelText = "朋友解密后的密码", placeholderText = "输入明文密码"
+)
 
         errorMsg?.let { Text(it, color = palette.error, fontSize = 12.sp) }
 

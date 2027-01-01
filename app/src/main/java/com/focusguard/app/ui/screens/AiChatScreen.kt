@@ -293,8 +293,8 @@ fun AiChatScreen() {
                         unfocusedBorderColor = AppTheme.colors.outline.copy(alpha = 0.5f)
                     ),
                     maxLines = 3,
-                    enabled = !sending
-                )
+                    enabled = !sending, placeholderText = "问 AI 点什么…"
+)
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {

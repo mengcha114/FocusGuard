@@ -344,16 +344,16 @@ private fun ScheduledLockEditDialog(
                         onValueChange = { hourText = it.filter { c -> c.isDigit() }.take(2); error = null },
                         label = { Text("时") }, singleLine = true,
                         modifier = Modifier.width(84.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "时"
+)
                     Text(" : ", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = minuteText,
                         onValueChange = { minuteText = it.filter { c -> c.isDigit() }.take(2); error = null },
                         label = { Text("分") }, singleLine = true,
                         modifier = Modifier.width(84.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "分"
+)
                 }
                 HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 

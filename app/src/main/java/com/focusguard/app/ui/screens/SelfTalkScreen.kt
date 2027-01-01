@@ -97,8 +97,8 @@ fun SelfTalkScreen(onBack: () -> Unit) {
                         value = editText,
                         onValueChange = { editText = it },
                         label = { Text("想对自己说的话") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        modifier = Modifier.fillMaxWidth(), labelText = "想对自己说的话"
+)
                     Spacer(Modifier.height(10.dp))
                     Text("确认前等待：$editWait 秒", fontSize = 12.sp)
                     Slider(

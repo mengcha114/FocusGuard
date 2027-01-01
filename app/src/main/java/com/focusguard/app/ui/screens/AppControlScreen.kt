@@ -115,8 +115,8 @@ fun AppControlScreen() {
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            singleLine = true
-        )
+            singleLine = true, placeholderText = "搜索应用..."
+)
 
         // ── 分类 Tab ──────────────────────────────────
         TabRow(
@@ -490,8 +490,8 @@ private fun BatchEditSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "允许（分钟）", placeholderText = "不修改"
+)
                     OutlinedTextField(
                         value = maxText,
                         onValueChange = { maxText = it; errorMsg = null },
@@ -500,8 +500,8 @@ private fun BatchEditSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "最多（分钟）", placeholderText = "不修改"
+)
                 }
                 Text(
                     "留空 = 不修改；最多使用时间需 ≥ 允许使用时间",
@@ -887,8 +887,8 @@ private fun AppEditSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "允许（分钟）", placeholderText = "不限"
+)
                     OutlinedTextField(
                         value = maxMinutes,
                         onValueChange = { maxMinutes = it; errorMsg = null },
@@ -897,8 +897,8 @@ private fun AppEditSheet(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), labelText = "最多（分钟）", placeholderText = "不限"
+)
                 }
                 Text(
                     text = "留空 不限；最多使用时间需 ≥ 允许使用时间",

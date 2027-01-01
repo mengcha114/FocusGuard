@@ -86,8 +86,8 @@ fun OverlayWhitelistDialog(
                     placeholder = { Text("搜索应用", fontSize = 13.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                )
+                    shape = RoundedCornerShape(10.dp), placeholderText = "搜索应用"
+)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "已选 ${picked.size} 个",

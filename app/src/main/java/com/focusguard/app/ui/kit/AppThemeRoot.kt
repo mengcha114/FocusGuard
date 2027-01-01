@@ -5,15 +5,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.focusguard.app.ui.theme.FocusColors
 import com.focusguard.app.ui.theme.FocusGuardTheme
 import com.focusguard.app.ui.theme.ThemeState
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -39,6 +45,28 @@ object AppTheme {
     val colors: AppColors
         @Composable @ReadOnlyComposable
         get() = LocalAppColors.current
+}
+
+/** 让状态栏/导航栏图标颜色和当前主题的深浅一致（原生主题原本未处理，Mochi 自带也会做一次）。 */
+@Composable
+private fun SyncSystemBarAppearance(isLight: Boolean, enabled: Boolean) {
+    if (!enabled) return
+    val view = LocalView.current
+    val activity = findActivity(view.context) ?: return
+    SideEffect {
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        controller.isAppearanceLightStatusBars = isLight
+        controller.isAppearanceLightNavigationBars = isLight
+    }
+}
+
+private fun findActivity(context: Context): Activity? {
+    var c: Context? = context
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
 
 /** 当前组件库（Composable 外不可用）。 */
@@ -67,6 +95,7 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
                 val cs = MaterialTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
                 FocusColors.setKitPaletteOverride(null)
+                SyncSystemBarAppearance(colors.isLight, !overlay)
                 CompositionLocalProvider(
                     LocalAppUiKit provides AppUiKit.FOCUS,
                     LocalAppColors provides colors
@@ -89,6 +118,7 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
                 val cs = MochiTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
                 FocusColors.setKitPaletteOverride(colors.toFocusPalette())
+                SyncSystemBarAppearance(colors.isLight, !overlay)
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MOCHI,
@@ -121,6 +151,7 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
                 val cs = MiuixTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
                 FocusColors.setKitPaletteOverride(colors.toFocusPalette())
+                SyncSystemBarAppearance(colors.isLight, !overlay)
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MIUIX,

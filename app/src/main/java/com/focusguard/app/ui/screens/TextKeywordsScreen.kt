@@ -114,8 +114,8 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .heightIn(min = 200.dp),
                         shape = RoundedCornerShape(12.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
-                    )
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), placeholderText = "课程\n编程\n考试\n…（每行一个）"
+)
                 }
             }
 
@@ -154,8 +154,8 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .heightIn(min = 200.dp),
                         shape = RoundedCornerShape(12.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
-                    )
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), placeholderText = "刷\n直播\n游戏\n…（每行一个）"
+)
                 }
             }
 
