@@ -307,6 +307,12 @@ private fun Modifier.inkCardCompat(): Modifier = this.inkCard()
  */
 @Composable
 private fun StaggerIn(index: Int, content: @Composable () -> Unit) {
+    // 入场编排是原生纸墨主题的动效；Mochi/Miuix 使用组件库自己的动效，
+    // 不再叠加一层手写淡入/上移。
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        content()
+        return
+    }
     val on = animationsEnabled()
     val progress = remember { androidx.compose.animation.core.Animatable(if (on) 0f else 1f) }
     LaunchedEffect(Unit) {

@@ -32,6 +32,7 @@ import com.focusguard.app.token.TokenBudget
 import com.focusguard.app.ui.theme.glassSurface
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListDisclosure
 import ui.feice.mochi.list.MochiListRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -1936,6 +1937,38 @@ fun SettingsSection(
                     content()
                 }
             }
+        }
+        return
+    }
+    if (LocalAppUiKit.current == AppUiKit.MOCHI) {
+        // Mochi：使用库自带的折叠行，展开/箭头/高度动画都由 Mochi 提供。
+        Card(modifier = Modifier.fillMaxWidth()) {
+            MochiListDisclosure(
+                title = title,
+                expanded = expanded,
+                onExpandedChange = { open ->
+                    expanded = open
+                    uiPrefs.edit().putBoolean(prefKey, open).apply()
+                },
+                subtitle = summary,
+                leading = {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = AppTheme.colors.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                content = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    ) {
+                        content()
+                    }
+                }
+            )
         }
         return
     }

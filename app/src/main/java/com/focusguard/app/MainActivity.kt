@@ -1,5 +1,8 @@
 package com.focusguard.app
 
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -594,6 +597,13 @@ class MainActivity : ComponentActivity() {
                         drawRect(bgColor)
                         drawContent()
                     }
+                    // Mochi 的玻璃底栏/浮层需要真实背景采样：仅在 Mochi 模式下创建，
+                    // 并通过 LocalMochiBackdrop 提供给 MochiTabBar 等库组件。
+                    val mochiBackdrop = if (AppUiState.kit == AppUiKit.MOCHI) {
+                        rememberMochiBackdrop(ui.feice.mochi.theme.MochiDefaults.groupedBackground())
+                    } else {
+                        null
+                    }
                     // 前景页面内容图层：仅由底栏采样，实现「滚动内容穿过液态底栏折射」，
                     // 卡片仍只采样 bgBackdrop，绝不产生自采样递归。
                     val contentBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop {
@@ -659,7 +669,8 @@ class MainActivity : ComponentActivity() {
                     }
                     CompositionLocalProvider(
                         com.focusguard.app.ui.theme.LocalAppBackdrop provides bgBackdrop,
-                        com.focusguard.app.ui.theme.LocalGlassBlur provides softBackground
+                        com.focusguard.app.ui.theme.LocalGlassBlur provides softBackground,
+                        LocalMochiBackdrop provides mochiBackdrop
                     ) {
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
@@ -904,7 +915,9 @@ class MainActivity : ComponentActivity() {
                                 )
                                 .layerBackdrop(contentBackdrop)
                         } else {
-                            Modifier.padding(padding)
+                            Modifier
+                                .padding(padding)
+                                .then(if (mochiBackdrop != null) Modifier.mochiBackdropSource(mochiBackdrop) else Modifier)
                         }
                         CompositionLocalProvider(
                             com.focusguard.app.ui.theme.LocalLiquidBottomBarPadding provides
