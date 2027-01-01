@@ -119,7 +119,8 @@ fun AppControlScreen() {
 )
 
         // ── 分类 Tab ──────────────────────────────────
-        TabRow(
+                if (AppUiState.kit == AppUiKit.FOCUS) {
+TabRow(
             selectedTabIndex = selectedTab,
             containerColor = AppTheme.colors.surfaceVariant,
             contentColor = AppTheme.colors.onBackground
@@ -136,6 +137,13 @@ fun AppControlScreen() {
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }) {
                 Text("需 AI 识别", modifier = Modifier.padding(12.dp))
             }
+        }
+        } else {
+            KitTabRow(
+                labels = listOf("全部 (${apps.size})", "游戏/娱乐", "学习/办公", "需 AI 识别"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedIndex -> selectedTab = selectedIndex }
+            )
         }
 
         // ── 应用列表 ──────────────────────────────────

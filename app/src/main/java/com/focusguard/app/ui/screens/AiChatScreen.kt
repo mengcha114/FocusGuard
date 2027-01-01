@@ -180,7 +180,8 @@ fun AiChatScreen() {
                 }
             }
             // Tab 切换：固定宽度，避免标题挤占空间后中文标签被压成竖排
-            TabRow(
+                        if (AppUiState.kit == AppUiKit.FOCUS) {
+TabRow(
                 selectedTabIndex = tab,
                 modifier = Modifier.width(150.dp),
                 containerColor = Color.Transparent,
@@ -215,6 +216,14 @@ fun AiChatScreen() {
                             Text("日志", fontSize = 13.sp, maxLines = 1, softWrap = false)
                         }
                     }
+                )
+            }
+            } else {
+                KitTabRow(
+                    labels = listOf("对话", "日志"),
+                    selectedIndex = tab,
+                    onSelect = { selectedIndex -> tab = selectedIndex },
+                    modifier = Modifier.width(150.dp)
                 )
             }
         }
