@@ -37,6 +37,7 @@ import java.util.Locale
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 
 /** 对话消息（本地展示用）。 */
 private data class ChatMsg(

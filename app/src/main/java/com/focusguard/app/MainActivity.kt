@@ -439,8 +439,8 @@ class MainActivity : ComponentActivity() {
                             }
             }
             // 自动检测到新版本：弹提醒（同一个版本只弹一次）
-            pendingUpdate?.let {
-                com.focusguard.app.ui.kit.AppThemeRoot { info ->
+            pendingUpdate?.let { info ->
+                com.focusguard.app.ui.kit.AppThemeRoot {
                 AlertDialog(
                     onDismissRequest = {
                         appSettings.updatePromptedTag = info.tag
@@ -607,7 +607,8 @@ class MainActivity : ComponentActivity() {
                     val rootAppearance = com.focusguard.app.ui.theme.AppearanceState.get(
                         androidx.compose.ui.platform.LocalContext.current
                     )
-                    val isLiquidMode = rootAppearance.cardStyle ==
+                    val isLiquidMode = AppUiState.kit == AppUiKit.FOCUS &&
+                        rootAppearance.cardStyle ==
                         com.focusguard.app.ui.theme.Appearance.CARD_LIQUID
                     // Android 12 以下没有 RenderEffect：把背景截成位图做 CPU 模糊，
                     // 卡片按位置裁剪它来显示"磨砂透出背景"（库里 blur/lens 在低版本会静默跳过）。
@@ -701,7 +702,28 @@ class MainActivity : ComponentActivity() {
                                 com.focusguard.app.ui.theme.AppearanceState.get(liquidCtx)
                             val liquidOn = liquidAppearance.cardStyle ==
                                 com.focusguard.app.ui.theme.Appearance.CARD_LIQUID
-                            if (liquidOn) {
+                            if (AppUiState.kit != AppUiKit.FOCUS) {
+                                val tabs = listOf(
+                                    AppTab("home", "主页", Icons.Default.Home),
+                                    AppTab("apps", "应用管控", Icons.Default.Apps),
+                                    AppTab("timer_lock", "锁机", Icons.Default.Lock),
+                                    AppTab("ai_chat", "AI 对话", Icons.Default.Chat),
+                                    AppTab("settings", "设置", Icons.Default.Settings)
+                                )
+                                KitBottomBar(
+                                    tabs = tabs,
+                                    currentRoute = currentRoute,
+                                    onSelect = { route ->
+                                        navController.navigate(route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                )
+                            } else if (liquidOn) {
                                 val liquidTabs = listOf(
                                     LiquidTab(
                                         "home", "主页", Icons.Default.Home

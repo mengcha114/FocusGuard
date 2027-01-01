@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.focusguard.app.ui.kit.AppColors
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.AppUiKit
+import com.focusguard.app.ui.kit.LocalAppUiKit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +84,7 @@ val LocalLiquidBottomBarPadding = staticCompositionLocalOf { 0.dp }
 /** 当前是否处于「液态卡片 + 有背景图层」状态（可直接用 glassSurface）。 */
 @Composable
 fun isGlassActive(): Boolean {
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) return false
     val a = AppearanceState.get(LocalContext.current)
     return a.cardStyle == Appearance.CARD_LIQUID && LocalAppBackdrop.current != null
 }
@@ -93,16 +98,23 @@ fun isGlassActive(): Boolean {
 @Composable
 fun Modifier.glassSurface(
     shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
-    tint: Color = MaterialTheme.colorScheme.surface,
+    tint: Color = AppTheme.colors.surface,
     surfaceAlpha: Float? = null,
     blurRadius: Dp? = null,
     refractionHeight: Dp? = null,
     refractionAmount: Dp? = null
 ): Modifier {
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        val c = AppTheme.colors
+        return this
+            .clip(shape)
+            .background(tint)
+            .border(1.dp, c.outline.copy(alpha = 0.25f), shape)
+    }
     val a = AppearanceState.get(LocalContext.current)
     val backdrop = LocalAppBackdrop.current
     if (a.cardStyle != Appearance.CARD_LIQUID || backdrop == null) return this
-    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val isLight = AppTheme.colors.background.luminance() > 0.5f
     val t = liquidTuning(a, isLight)
     val blurDp = blurRadius ?: t.blur
     val refHeight = refractionHeight ?: t.refractionHeight
@@ -370,8 +382,14 @@ fun dialogGlassColor(fallback: Color): Color =
 @Composable
 fun Modifier.liquidPanel(
     shape: androidx.compose.ui.graphics.Shape,
-    tint: Color = MaterialTheme.colorScheme.surface
+    tint: Color = AppTheme.colors.surface
 ): Modifier {
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        return this
+            .clip(shape)
+            .background(tint)
+            .border(1.dp, AppTheme.colors.outline.copy(alpha = 0.28f), shape)
+    }
     val a = AppearanceState.get(LocalContext.current)
     if (a.cardStyle != Appearance.CARD_LIQUID) return this
     val strength = a.cardBorder.coerceIn(0, 100) / 100f
@@ -401,7 +419,7 @@ fun Modifier.liquidPanel(
             Brush.linearGradient(
                 listOf(
                     Color.White.copy(alpha = 0.30f * strength),
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.12f * strength),
+                    AppTheme.colors.outline.copy(alpha = 0.12f * strength),
                     Color.White.copy(alpha = 0.05f * strength)
                 )
             ),
@@ -502,7 +520,14 @@ fun Modifier.inkCard(
     corner: Dp? = null,
     borderColor: Color? = null
 ): Modifier {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = AppTheme.colors
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        val shape = RoundedCornerShape(corner ?: 14.dp)
+        return this
+            .clip(shape)
+            .background(container ?: scheme.surfaceContainer)
+            .border(1.dp, borderColor ?: scheme.outline.copy(alpha = 0.32f), shape)
+    }
     val a = AppearanceState.get(LocalContext.current)
     val shape = RoundedCornerShape(corner ?: a.cardCorner.dp)
     if (a.cardStyle == Appearance.CARD_LIQUID) {
@@ -632,7 +657,7 @@ fun Modifier.inkCard(
  */
 private fun Modifier.liquidGlass(
     shape: androidx.compose.ui.graphics.Shape,
-    scheme: androidx.compose.material3.ColorScheme,
+    scheme: AppColors,
     opacity: Float,
     borderStrength: Float
 ): Modifier {
@@ -686,11 +711,15 @@ private fun Modifier.liquidGlass(
 @Composable
 fun AppBackground(
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    secondary: Color = MaterialTheme.colorScheme.tertiary,
-    base: Color = MaterialTheme.colorScheme.background,
-    surface: Color = MaterialTheme.colorScheme.surface
+    accent: Color = AppTheme.colors.primary,
+    secondary: Color = AppTheme.colors.tertiary,
+    base: Color = AppTheme.colors.background,
+    surface: Color = AppTheme.colors.surface
 ) {
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        Box(modifier.fillMaxSize().background(base))
+        return
+    }
     val context = LocalContext.current
     val a = AppearanceState.get(context)
     // 渐变/光晕配色：预设优先，否则跟随主题色。
@@ -721,9 +750,9 @@ fun AppBackground(
 /** 兼容旧调用名。 */
 @Composable
 fun AmbientGlow(
-    accent: Color = MaterialTheme.colorScheme.primary,
+    accent: Color = AppTheme.colors.primary,
     modifier: Modifier = Modifier,
-    secondary: Color = MaterialTheme.colorScheme.tertiary
+    secondary: Color = AppTheme.colors.tertiary
 ) = AppBackground(modifier, accent, secondary)
 
 @Composable
@@ -960,7 +989,7 @@ fun Modifier.pressScale(
 /** Material Card 的统一容器色（跟随外观设置：玻璃 / 实色 / 描边 + 不透明度）。 */
 @Composable
 fun cardContainer(): Color {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = AppTheme.colors
     val a = AppearanceState.get(LocalContext.current)
     return when (a.cardStyle) {
         Appearance.CARD_SOLID -> scheme.surfaceVariant
