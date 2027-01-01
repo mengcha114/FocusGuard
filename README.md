@@ -15,7 +15,7 @@ FocusGuard 是一款 Android 自律辅助应用。它会定期看一眼屏幕，
 | **学段版** `app-edu-release.apk`（约 8.8 MB） | 内置真实题库，按**年级 + 学科**出题，高中会按**选科**筛选；含选择、多选、填空 | 学生自用：和课本知识挂钩 |
 | **通用版** `app-general-release.apk`（约 6.2 MB） | 不装题库，出**繁琐的高强度计算题**（纯算术推导，越答越费劲） | 通用场景：不依赖学段 |
 
-- 题库来自 TAL-SCQ5K、AGIEval 等开源数据，构建时已把公式转成普通字符，**离线也能出题**
+- 题库来自 TAL-SCQ5K、GAOKAO-Bench、AGIEval、C-Eval、CMMLU 等开放数据集；部分数据集仅限非商业使用，完整来源与许可见 [题库许可声明](app/src/edu/assets/question_bank_LICENSE.txt)
 - 学段版首次打开会强制选择年级（之后只能调高），通用版不需要选年级
 - 包名：学段版 `com.focusguard.app`，通用版 `com.focusguard.app.general`；同一签名，同包可覆盖安装升级
 - 正式版：[Releases](https://github.com/mengcha114/FocusGuard/releases/latest)（每个正式版都附这两个 APK）
@@ -99,8 +99,29 @@ CI：GitHub Actions 自动构建，APK 可从 Actions 产物或 Releases 页面�
 
 ---
 
+## 开源组件与数据来源
+
+本项目使用了以下第三方开源组件，完整版权与许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)：
+
+| 组件 | 用途 | 许可证 |
+| --- | --- | --- |
+| [Mochi Compose](https://github.com/feice11/mochi-compose) | Mochi 界面组件库 | Apache-2.0 |
+| [Miuix](https://github.com/compose-miuix-ui/miuix) | Miuix 界面组件库 | Apache-2.0 |
+| [Backdrop / AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) | 液态玻璃背景与底栏交互 | Apache-2.0 |
+| Jetpack Compose / Material 3 / AndroidX | UI 与基础库 | Apache-2.0 |
+| OkHttp | 网络请求 | Apache-2.0 |
+| Kotlin Coroutines | 协程 | Apache-2.0 |
+| [Shizuku API](https://github.com/RikkaApps/Shizuku-API) | 可选系统级增强 | MIT |
+| [Dhizuku API](https://github.com/iamr0s/Dhizuku-API) | 可选系统级增强 | MIT |
+| [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) | 非 SDK 接口调用 | Apache-2.0 |
+| [compose-markdown](https://github.com/jeziellago/compose-markdown) | Markdown 渲染 | MIT |
+
+内置题库的数据来源与许可各不相同：C-Eval、CMMLU、cn-math-taxonomy 仅限非商业使用。完整来源、署名与条款见 [题库许可声明](app/src/edu/assets/question_bank_LICENSE.txt)。
+
+---
+
 ## 许可证
 
 [MIT License](LICENSE) © 2026 mengcha114
 
-本软件按“现状”提供，不附带任何担保，详见 [LICENSE](LICENSE)。
+本软件代码按“现状”提供，不附带任何担保，详见 [LICENSE](LICENSE)。内置题库数据适用各自的许可条款，详见 [题库许可声明](app/src/edu/assets/question_bank_LICENSE.txt)。

@@ -5,6 +5,8 @@
   1. GAOKAO-Bench 2010-2022 客观题 + GAOKAO-Bench-Updates 2023/2024（Apache-2.0，含 analysis 详解）
   2. TAL-SCQ5K 中文单选 3K+2K（MIT，含 difficulty 与 knowledge_point_routes ⇒ 学段标签）
   3. AGIEval v1_1 gaokao-*（MIT 仓库，数据沿用原源；含 answer/options）
+  4. 其余扩展来源与完整许可见 app/src/edu/assets/question_bank_LICENSE.txt
+     （含 C-Eval、CMMLU、E-EVAL、cn-math-taxonomy、rainewhk/gaokao 等）
 
 筛选规则（用户要求：偏难但不要离谱 + 必须有详细解题过程 + 手机答得了）：
   - 必须有解析（>=20 字）

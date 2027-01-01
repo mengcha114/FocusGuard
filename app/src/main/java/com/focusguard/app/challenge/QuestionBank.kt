@@ -9,8 +9,8 @@ import java.util.zip.GZIPInputStream
  * 本地题库（assets/question_bank.json，由 tools/build_question_bank.py 生成）。
  * 注意：资源名不能带 .gz 后缀——aapt 会把它改名成 question_bank.json，导致按原名打开失败。
  *
- * 来源：TAL-SCQ5K（好未来）、AGIEval 高考部分（微软），均为 MIT 许可，
- * 出处见 assets/question_bank_LICENSE.txt。年级按题目真实来源判定，难度已筛除过易与过难。
+ * 来源与许可：见 assets/question_bank_LICENSE.txt（包含多个开放数据集，
+ * 部分数据集仅限非商业使用）。年级按题目真实来源判定，难度已筛除过易与过难。
  *
  * 首次使用时懒加载（约 2500 题，解压后 1 MB 左右），之后常驻内存。
  */

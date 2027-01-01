@@ -1417,10 +1417,15 @@ fun SettingsScreen(
                 Triple("OkHttp", "Apache-2.0", "https://square.github.io/okhttp/"),
                 Triple(
                     "Shizuku API",
-                    "Apache-2.0",
+                    "MIT",
                     "https://github.com/RikkaApps/Shizuku-API"
                 ),
-                Triple("Dhizuku API", "GPL-3.0", "https://github.com/iamr0s/Dhizuku"),
+                Triple("Dhizuku API", "MIT", "https://github.com/iamr0s/Dhizuku-API"),
+                Triple(
+                    "AndroidHiddenApiBypass",
+                    "Apache-2.0",
+                    "https://github.com/LSPosed/AndroidHiddenApiBypass"
+                ),
                 Triple(
                     "compose-markdown",
                     "MIT",
@@ -1430,6 +1435,16 @@ fun SettingsScreen(
                     "Kotlin Coroutines",
                     "Apache-2.0",
                     "https://github.com/Kotlin/kotlinx.coroutines"
+                ),
+                Triple(
+                    "完整第三方许可文本",
+                    "THIRD_PARTY_NOTICES.md",
+                    "https://github.com/mengcha114/FocusGuard/blob/main/THIRD_PARTY_NOTICES.md"
+                ),
+                Triple(
+                    "题库数据许可（学段版）",
+                    "各数据集条款",
+                    "https://github.com/mengcha114/FocusGuard/blob/main/app/src/edu/assets/question_bank_LICENSE.txt"
                 )
             )
             components.forEachIndexed { index, (name, license, url) ->

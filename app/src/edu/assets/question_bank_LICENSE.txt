@@ -1,29 +1,62 @@
 FocusGuard 学段版内置题库 —— 数据来源与许可声明
 ================================================
-本文件所列数据集均为开源数据，题目经 tools/build_question_bank.py 统一清洗后打包进 APK。
-每题保留 src 字段标注来源；如需核对单题出处，请按该字段回溯原始数据集。
+本题库由多个开放数据集整理、筛选后打包进 APK。每题保留 src 字段标注来源；
+如需核对单题出处，请按该字段回溯原始数据集。当前题库实际包含以下来源：
 
-1) TAL-SCQ5K（中文单选 3K + 2K）
+1) TAL-SCQ5K（中文数学题）
    作者：TAL Education Group（Math-eval 项目）
    地址：https://github.com/math-eval/TAL-SCQ5K
    许可：MIT
-   用途：小学数学（奥数）与初中数学题，含解题分析 answer_analysis 与难度 difficulty。
-   学段判定：按知识点路由首段（拓展思维=小学 / 课内体系=初中 / 竞赛=高中）。
+   说明：使用 ch_single_choice_constructed_5K 的 train/test JSONL 等数据。
 
-2) GAOKAO-Bench 与 GAOKAO-Bench-Updates（2010–2024 高考客观题）
+2) GAOKAO-Bench / GAOKAO-Bench-Updates（高考客观题）
    作者：OpenLMLab（复旦大学）
    地址：https://github.com/OpenLMLab/GAOKAO-Bench
          https://github.com/OpenLMLab/GAOKAO-Bench-Updates
    许可：Apache-2.0
-   用途：高中各科高考真题（语文 / 英语 / 数学 / 物理 / 化学 / 生物 / 政治 / 历史 / 地理），含解析 analysis。
+   说明：原题版权归原出题机构，实际分发前请自行复核原题使用范围。
 
-筛选规则（见 tools/build_question_bank.py 顶部注释）：
-   - 必须带详细解析（>=20 字）；必须有可作答形式（2~5 个选项，或答案 <= 20 字的填空题）
-   - 排除依赖图片的题目（App 不渲染图片）、排除题干超长的综合大题、按题干哈希去重
-   - 难度档 d：3=单元测中难 / 4=期末·高考 / 5=压轴；只收 d>=3，且 d==5 占比 <= 10%
-   - 年级桶：按数据集自带的学段/年级信号判定（小学 4~6、初中 7~9、高中 10~12），不做无依据猜测
+3) AGIEval（高考部分）
+   地址：https://github.com/ruixiangcui/AGIEval
+   许可：MIT（AGIEval 仓库）
+   说明：具体题目沿用其原始数据集许可，发布前应按单题来源复核。
 
-未收录（本机访问不到，或缺少解析）：
-   - C-Eval（CC BY-NC-SA 4.0）、CMMLU（无解析字段）、M3Exam（无许可证且加密）、
-     CMATH（仅小数 dev 且无解析）、MathBench（数据在 release/HF 未取到）
-   以上数据集若后续可取，可按同一脚本扩展（脚本已支持 C-Eval/CMMLU 之外的通用结构）。
+4) rainewhk/gaokao（高考试题汇总）
+   作者：rainewhk 等
+   地址：https://github.com/rainewhk/gaokao
+   许可：Apache-2.0
+   说明：通过小马错题本题库包整理使用；只取部分年份单选题，原题版权归原出题机构。
+
+5) E-EVAL（小初高多科选择题）
+   作者：AI-EDU-LAB
+   地址：https://github.com/AI-EDU-LAB/E-EVAL
+         https://huggingface.co/datasets/E-EVAL/E-EVAL
+   许可：Apache-2.0（以 Hugging Face 数据卡为准）
+   说明：只使用公开答案的 dev/val。
+
+6) cn-math-taxonomy（中小学 AI 同步题）
+   作者：xiaoyang111222
+   地址：https://github.com/xiaoyang111222/cn-math-taxonomy
+         https://github.com/margrop/wrong-notebook-question-bank/tree/main/banks/taxonomy
+   许可：CC BY-NC 4.0
+   说明：原始说明称题目与答案由 AI 生成；仅限非商业使用，需署名。
+
+7) C-Eval（中文多学科选择题）
+   作者：C-Eval 作者 / hkust-nlp
+   地址：https://github.com/hkust-nlp/ceval
+         https://huggingface.co/datasets/ceval/ceval-exam
+   许可：数据集 CC BY-NC-SA 4.0；代码 MIT
+   说明：只使用有公开答案的 dev/val；仅限非商业使用。
+
+8) CMMLU（Chinese MMLU 选择题）
+   作者：haonan-li 等
+   地址：https://github.com/haonan-li/CMMLU
+         https://huggingface.co/datasets/haonan-li/cmmlu
+   许可：CC BY-NC-SA 4.0（按 README 文本；Hugging Face 元数据另写 CC BY-NC 4.0，按更严格的 NC-SA 处理）
+   说明：仅限非商业使用；部分题目没有解析，App 会在需要时调用已配置的 AI 补生成。
+
+重要提示
+--------
+- C-Eval、CMMLU、cn-math-taxonomy 只允许非商业使用；如要商业分发，需取得授权或从题库中移除这些来源。
+- CC BY-NC-SA 数据带有“相同方式共享”等条款；改编后的数据分发需按对应条款处理。
+- 其他来源的原题版权归原出题机构；本文件不构成法律意见，正式发行前请按各数据集最新许可核对。
