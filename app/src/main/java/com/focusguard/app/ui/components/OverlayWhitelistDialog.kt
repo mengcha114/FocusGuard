@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +77,7 @@ fun OverlayWhitelistDialog(
                 Text(
                     "锁机期间盖在锁机页上方的应用会被立即冻结。勾选的应用不参与冻结，仍可弹出悬浮窗。",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = AppTheme.colors.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -92,7 +92,7 @@ fun OverlayWhitelistDialog(
                 Text(
                     "已选 ${picked.size} 个",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.tertiary
+                    color = AppTheme.colors.tertiary
                 )
                 Spacer(Modifier.height(4.dp))
                 if (loading) {
@@ -101,7 +101,7 @@ fun OverlayWhitelistDialog(
                     }
                 } else if (filtered.isEmpty()) {
                     Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        Text("没有匹配的应用", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("没有匹配的应用", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(Modifier.heightIn(max = 380.dp)) {
@@ -112,7 +112,7 @@ fun OverlayWhitelistDialog(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                        if (checked) AppTheme.colors.primary.copy(alpha = 0.10f)
                                         else androidx.compose.ui.graphics.Color.Transparent
                                     )
                                     .clickable {
@@ -127,19 +127,19 @@ fun OverlayWhitelistDialog(
                                         .size(20.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (checked) MaterialTheme.colorScheme.primary
+                                            if (checked) AppTheme.colors.primary
                                             else androidx.compose.ui.graphics.Color.Transparent
                                         )
                                         .border(
                                             1.5.dp,
-                                            if (checked) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                            if (checked) AppTheme.colors.primary
+                                            else AppTheme.colors.outline.copy(alpha = 0.5f),
                                             CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (checked) {
-                                        Text("✓", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimary)
+                                        Text("✓", fontSize = 12.sp, color = AppTheme.colors.onPrimary)
                                     }
                                 }
                                 Spacer(Modifier.width(10.dp))
@@ -148,7 +148,7 @@ fun OverlayWhitelistDialog(
                                     Text(
                                         app.pkg,
                                         fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = AppTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }

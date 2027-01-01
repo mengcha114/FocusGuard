@@ -4,7 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +48,7 @@ fun FaqScreen(onBack: () -> Unit) {
                 "常见问题",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = AppTheme.colors.onBackground
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("返回", fontSize = 13.sp) }
@@ -75,7 +75,7 @@ fun FaqScreen(onBack: () -> Unit) {
                                 Text(
                                     "锁机结束后，被冻结的应用会自动解冻。如果还有应用打不开，点下面按钮一次性解开全部。",
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = AppTheme.colors.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Button(onClick = {
@@ -89,18 +89,18 @@ fun FaqScreen(onBack: () -> Unit) {
                                 }) { Text("一键解冻全部", fontSize = 13.sp) }
                                 unfreezeResult?.let {
                                     Spacer(Modifier.height(6.dp))
-                                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                                    Text(it, fontSize = 12.sp, color = AppTheme.colors.tertiary)
                                 }
                             }
                             title == "应用被误冻结了怎么办" -> {
                                 Text(
                                     "到「应用管控」里找到该应用 → 打开「冻结豁免」→ 保存（需答题）。也可以在设置里「冻结豁免」里加。",
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = AppTheme.colors.onSurfaceVariant
                                 )
                             }
                             title.startsWith("API 使用教程") -> {
-                                Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(body, fontSize = 12.sp, color = AppTheme.colors.onSurfaceVariant)
                                 Spacer(Modifier.height(8.dp))
                                 TextButton(onClick = {
                                     com.focusguard.app.util.LeaveGuard.open(
@@ -115,7 +115,7 @@ fun FaqScreen(onBack: () -> Unit) {
                                 }
                             }
                             else -> {
-                                Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(body, fontSize = 12.sp, color = AppTheme.colors.onSurfaceVariant)
                             }
                         }
                     }
@@ -127,12 +127,12 @@ fun FaqScreen(onBack: () -> Unit) {
         Text(
             "如果还有更多问题，欢迎提 issue 或去作者评论区反馈：",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = AppTheme.colors.onSurfaceVariant
         )
         Text(
             "https://b23.tv/dIQyvHi",
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.primary,
+            color = AppTheme.colors.primary,
             modifier = Modifier.clickable {
                 com.focusguard.app.util.LeaveGuard.open(
                     context,

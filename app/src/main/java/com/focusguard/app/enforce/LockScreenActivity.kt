@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -426,6 +426,7 @@ class LockScreenActivity : ComponentActivity() {
         }
 
         setContent {
+            com.focusguard.app.ui.kit.AppThemeRoot {
             val unlockNow = {
                     // 先退出系统级 Lock Task，再释放锁机
                     com.focusguard.app.enhance.LockTaskEnhancer.exit(this)
@@ -447,6 +448,7 @@ class LockScreenActivity : ComponentActivity() {
                     onUnlocked = unlockNow
                 )
             }
+                    }
         }
     }
 
@@ -932,7 +934,7 @@ private fun FriendUnlockOnlyScreen(
     onExpired: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val palette = remember(context) {
+    val palette = remember(context, AppUiState.kit) {
         com.focusguard.app.ui.theme.FocusColors.paletteForLockScreen(
             com.focusguard.app.data.Settings(context).themeMode,
             context
@@ -998,7 +1000,7 @@ internal fun LockScreenContent(
         com.focusguard.app.data.Settings(mottoContext)
     }
     // 设计令牌：锁机页跟随所选主题（浅色回退深色·墨），见 DESIGN.md §3.2
-    val palette = remember(mottoContext) {
+    val palette = remember(mottoContext, AppUiState.kit) {
         com.focusguard.app.ui.theme.FocusColors.paletteForLockScreen(settings.themeMode, mottoContext)
     }
     val motto = remember(mottoContext) {
@@ -1611,7 +1613,7 @@ private fun NextScheduledLockLine(palette: com.focusguard.app.ui.theme.FocusColo
             .padding(8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        androidx.compose.material3.Text(
+        com.focusguard.app.ui.kit.Text(
             text = if (next != null) {
                 "定时锁机：" + com.focusguard.app.data.ScheduledLock.nextTriggerText(nowMs, next)
             } else {
@@ -1621,12 +1623,12 @@ private fun NextScheduledLockLine(palette: com.focusguard.app.ui.theme.FocusColo
             color = palette.haze,
             modifier = androidx.compose.ui.Modifier.weight(1f)
         )
-        androidx.compose.material3.Text("›", fontSize = 14.sp, color = palette.haze)
+        com.focusguard.app.ui.kit.Text("›", fontSize = 14.sp, color = palette.haze)
     }
     if (showPanel) {
-        androidx.compose.material3.AlertDialog(
+        com.focusguard.app.ui.kit.AlertDialog(
             onDismissRequest = { showPanel = false },
-            title = { androidx.compose.material3.Text("定时锁机") },
+            title = { com.focusguard.app.ui.kit.Text("定时锁机") },
             text = {
                 androidx.compose.foundation.layout.Column(
                     modifier = androidx.compose.ui.Modifier
@@ -1639,8 +1641,8 @@ private fun NextScheduledLockLine(palette: com.focusguard.app.ui.theme.FocusColo
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showPanel = false }) {
-                    androidx.compose.material3.Text("关闭")
+                com.focusguard.app.ui.kit.TextButton(onClick = { showPanel = false }) {
+                    com.focusguard.app.ui.kit.Text("关闭")
                 }
             }
         )

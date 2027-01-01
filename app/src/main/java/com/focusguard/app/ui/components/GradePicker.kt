@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +45,7 @@ fun GradePickerDialog(mandatory: Boolean, onDone: () -> Unit, onDismiss: () -> U
 
     AlertDialog(
         onDismissRequest = { if (!mandatory) onDismiss() },
-        icon = { Icon(Icons.Default.School, null, tint = MaterialTheme.colorScheme.primary) },
+        icon = { Icon(Icons.Default.School, null, tint = AppTheme.colors.primary) },
         title = { Text(if (store.isChosen) "调高答题学段与选科" else "选择你的答题学段") },
         text = {
             // 8 个年级 + 选科超出屏幕：内容区限高可滚动，按钮始终可见（含横屏）
@@ -59,11 +59,11 @@ fun GradePickerDialog(mandatory: Boolean, onDone: () -> Unit, onDismiss: () -> U
                 Text(
                     "解锁与修改设置时需要答题。",
                     fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = AppTheme.colors.onSurfaceVariant
                 )
                 FxNotice(
                     text = "确认后只能调高，锁机期间不可更改。",
-                    tone = MaterialTheme.colorScheme.error,
+                    tone = AppTheme.colors.error,
                     icon = Icons.Default.Warning
                 )
                 options.forEach { g ->
@@ -79,7 +79,7 @@ fun GradePickerDialog(mandatory: Boolean, onDone: () -> Unit, onDismiss: () -> U
                 // 高中或大学阶段展示选科/专业方向单选项
                 if (needsStream) {
                     Spacer(Modifier.height(4.dp))
-                    Text("选科/专业偏向：", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    Text("选科/专业偏向：", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.primary)
                     GradeStore.Stream.entries.forEach { s ->
                         FxOption(
                             label = s.label,
@@ -93,7 +93,7 @@ fun GradePickerDialog(mandatory: Boolean, onDone: () -> Unit, onDismiss: () -> U
 
                 // 学期：和年级/选科一起在"下一步 → 确认"里落地（不即时生效）
                 Spacer(Modifier.height(4.dp))
-                Text("学期：", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                Text("学期：", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.primary)
                 GradeStore.Term.entries.forEach { t ->
                     FxOption(
                         label = t.label,
@@ -165,7 +165,7 @@ fun GradeSettingCard() {
             Text(
                 (grade?.label ?: "未选择") + streamSuffix + " · " + store.term.label,
                 fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = AppTheme.colors.onSurface
             )
             // 该学段可用题量（题量偏少的学段让学生心里有数，避免误判为出错）。
             // 题库首次加载要解压解析，放到副作用里做，避免阻塞组合。
@@ -181,7 +181,7 @@ fun GradeSettingCard() {
                 Text(
                     if (count < 0) "正在统计可出题量…"
                     else "可出题量：约 $count 题",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant
                 )
             }
             Text(
@@ -191,7 +191,7 @@ fun GradeSettingCard() {
                     else -> "只能调高"
                 },
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = AppTheme.colors.onSurfaceVariant
             )
             // 学期与年级/选科一起在对话框里改（那里有"下一步 → 确认"两步，避免误触）
         }

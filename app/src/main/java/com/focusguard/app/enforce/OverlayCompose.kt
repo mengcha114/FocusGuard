@@ -1,5 +1,7 @@
 package com.focusguard.app.enforce
 
+import com.focusguard.app.ui.kit.*
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,7 +82,7 @@ fun destroyOverlayCompose(view: ComposeView) {
  */
 @Composable
 fun LockModeBadge(text: String) {
-    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val accent = AppTheme.colors.primary
     androidx.compose.foundation.layout.Box(
         modifier = androidx.compose.ui.Modifier
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
@@ -89,7 +91,7 @@ fun LockModeBadge(text: String) {
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
-        androidx.compose.material3.Text(
+        com.focusguard.app.ui.kit.Text(
             text = text,
             fontSize = 12.sp,
             color = accent

@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -170,7 +170,7 @@ fun PermissionSetupScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AppTheme.colors.background)
     ) {
         Column(
             modifier = Modifier
@@ -185,12 +185,12 @@ fun PermissionSetupScreen(
                 text = "专注卫士",
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = AppTheme.colors.onBackground
             )
             Text(
                 text = "完成必需权限后即可开始守护",
                 fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.65f)
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -198,13 +198,13 @@ fun PermissionSetupScreen(
             LinearProgressIndicator(
                 progress = { if (required.isEmpty()) 1f else grantedCount.toFloat() / required.size },
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+                color = AppTheme.colors.primary,
+                trackColor = AppTheme.colors.onBackground.copy(alpha = 0.08f)
             )
             Text(
                 text = "已完成 $grantedCount / ${required.size} 项必需权限",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -217,7 +217,7 @@ fun PermissionSetupScreen(
                     Text(
                         text = "以下权限为非必须权限，仅供有需要的用户使用，有一定风险，请谨慎授权",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                        color = AppTheme.colors.error.copy(alpha = 0.85f),
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)
                     )
                 }
@@ -290,17 +290,17 @@ fun PermissionSetupScreen(
                 shape = RoundedCornerShape(12.dp),
                 enabled = allGranted,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = AppTheme.colors.primaryContainer,
+                    disabledContainerColor = AppTheme.colors.surfaceVariant
                 )
             ) {
                 Text(
                     text = if (allGranted) "完成设置" else "请先完成必需权限",
                     fontSize = 17.sp,
                     color = if (allGranted) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        AppTheme.colors.onPrimaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                        AppTheme.colors.onBackground.copy(alpha = 0.4f)
                     }
                 )
             }
@@ -309,7 +309,7 @@ fun PermissionSetupScreen(
                 onClick = onFinish,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("稍后设置，先进入应用", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f), fontSize = 13.sp)
+                Text("稍后设置，先进入应用", color = AppTheme.colors.onBackground.copy(alpha = 0.5f), fontSize = 13.sp)
             }
 
             if (showPreset) {
@@ -330,11 +330,11 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)), colors = CardDefaults.cardColors(
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f)), colors = CardDefaults.cardColors(
             containerColor = if (item.isGranted) {
-                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)
+                AppTheme.colors.tertiary.copy(alpha = 0.18f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                AppTheme.colors.surfaceVariant
             }
         )
     ) {
@@ -353,7 +353,7 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
                     modifier = Modifier
                         .size(42.dp)
                         .background(
-                            color = if (item.isGranted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (item.isGranted) AppTheme.colors.tertiary else AppTheme.colors.surfaceVariant,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -361,7 +361,7 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
                     Icon(
                         imageVector = if (item.isGranted) Icons.Default.Check else item.icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = AppTheme.colors.onBackground,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -372,14 +372,14 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
                             text = item.title,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = AppTheme.colors.onBackground
                         )
                         if (item.isRequired) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "必需",
                                 fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.error
+                                color = AppTheme.colors.error
                             )
                         }
                     }
@@ -387,13 +387,13 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
                     Text(
                         text = item.description,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.55f)
                     )
                 }
             }
             if (!item.isGranted) {
                 TextButton(onClick = onRequest) {
-                    Text("授权", color = MaterialTheme.colorScheme.primary)
+                    Text("授权", color = AppTheme.colors.primary)
                 }
             }
         }

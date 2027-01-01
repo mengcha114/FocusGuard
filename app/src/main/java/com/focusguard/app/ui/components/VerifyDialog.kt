@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
@@ -173,13 +173,13 @@ fun VerifyDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(description, fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                 Text(
                     text = if (cooling) "冷却中 ${guard.cooldownText()} · 冷却结束后自动出新题"
                     else "可错 $wrongLeft 次 · 可换题 $refreshLeft 次 · 剩余 ${secondsLeft}s",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (cooling) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    color = if (cooling) AppTheme.colors.error else AppTheme.colors.primary
                 )
                 if (!cooling) {
                     Text(
@@ -187,7 +187,7 @@ fun VerifyDialog(
                         fontSize = 16.sp,
                         lineHeight = 24.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = AppTheme.colors.onSurface
                     )
                     if (question.options.isNotEmpty()) {
                         // 选择题：列出选项文字（此前只显示 A/B/C/D 字母键，题干又不含选项 ⇒ 只能盲猜）
@@ -230,7 +230,7 @@ fun VerifyDialog(
                     Text(
                         it,
                         fontSize = 12.sp,
-                        color = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        color = if (feedbackIsError) AppTheme.colors.error else AppTheme.colors.primary
                     )
                 }
             }
@@ -258,14 +258,14 @@ fun VerifyDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel) {
-                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("取消", color = AppTheme.colors.onSurfaceVariant)
             }
         },
         modifier = Modifier.liquidPanel(
             RoundedCornerShape(20.dp),
-            MaterialTheme.colorScheme.surface
+            AppTheme.colors.surface
         ),
-        containerColor = dialogGlassColor(MaterialTheme.colorScheme.surface),
+        containerColor = dialogGlassColor(AppTheme.colors.surface),
         shape = RoundedCornerShape(20.dp)
     )
 

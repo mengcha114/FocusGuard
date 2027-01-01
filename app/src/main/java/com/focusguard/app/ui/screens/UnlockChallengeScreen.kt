@@ -17,7 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +48,7 @@ fun UnlockChallengeScreen(
     val generator = remember { ChallengeGenerator(context) }
     val scope = rememberCoroutineScope()
     // 答题页为沉浸深色界面，跟随主题但浅色回退深色·墨（见 DESIGN.md §3.2）
-    val palette = remember(context) {
+    val palette = remember(context, AppUiState.kit) {
         com.focusguard.app.ui.theme.FocusColors.paletteForLockScreen(
             com.focusguard.app.data.Settings(context).themeMode,
             context
@@ -128,7 +128,7 @@ fun UnlockChallengeScreen(
         }
     }
     if (selfTalk != null) {
-        androidx.compose.material3.AlertDialog(
+        com.focusguard.app.ui.kit.AlertDialog(
             onDismissRequest = { },
             title = { Text("先对自己说一句", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
             text = {

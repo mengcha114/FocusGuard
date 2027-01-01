@@ -16,7 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.focusguard.app.data.Settings
 import com.focusguard.app.token.TokenBudget
 import com.focusguard.app.ui.theme.glassSurface
+import androidx.compose.material3.ExperimentalMaterial3Api
 
 @Composable
 fun SettingsScreen(
@@ -161,7 +162,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Text("设置", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text("设置", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.onBackground)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showPermissions = true }) {
                 Text("权限设置", fontSize = 13.sp)
@@ -172,7 +173,7 @@ fun SettingsScreen(
             text = "专注卫士 v" + com.focusguard.app.BuildConfig.VERSION_NAME +
                 " (vc" + com.focusguard.app.BuildConfig.VERSION_CODE + ")",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
         )
 
         // ═══════ 分组一：AI 检测 ═══════
@@ -224,7 +225,7 @@ fun SettingsScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = AppTheme.colors.onPrimary
                         )
                         Spacer(Modifier.width(8.dp))
                         Text("测试中…", fontSize = 14.sp)
@@ -265,9 +266,9 @@ fun SettingsScreen(
                 },
                 fontSize = 11.sp,
                 color = when {
-                    apiTestMessage == null -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                    apiTestOk -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.error
+                    apiTestMessage == null -> AppTheme.colors.onBackground.copy(alpha = 0.5f)
+                    apiTestOk -> AppTheme.colors.primary
+                    else -> AppTheme.colors.error
                 }
             )
 
@@ -277,7 +278,7 @@ fun SettingsScreen(
             Text(
                 "厂商预设（点击自动填入地址与模型）",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.55f)
             )
             Spacer(Modifier.height(4.dp))
             val presets = listOf(
@@ -327,7 +328,7 @@ fun SettingsScreen(
             Text(
                 text = "GLM/千问/DeepSeek 为 OpenAI 兼容格式；Claude 走 /v1/messages；Gemini 走 generateContent；自定义 API 默认按 OpenAI 兼容协议发送",
                 fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
             )
 
             Spacer(Modifier.height(8.dp))
@@ -342,7 +343,7 @@ fun SettingsScreen(
             Text(
                 text = "附加到 AI 检测提示词末尾",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
             )
         }
 
@@ -425,7 +426,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
             )
             Spacer(Modifier.height(8.dp))
-            Text("置信度阈值: ${(confidenceThreshold * 100).toInt()}%", color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp)
+            Text("置信度阈值: ${(confidenceThreshold * 100).toInt()}%", color = AppTheme.colors.onBackground, fontSize = 14.sp)
             Slider(
                 value = confidenceThreshold, onValueChange = { confidenceThreshold = it },
                 valueRange = 0.3f..0.95f, modifier = Modifier.fillMaxWidth()
@@ -516,11 +517,11 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("智能模式（秒级动态间隔）", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                    Text("智能模式（秒级动态间隔）", fontSize = 14.sp, color = AppTheme.colors.onBackground)
                     Text(
                         text = "根据风险自动收紧/放宽检测节奏，比固定间隔更准也更省 token",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                     )
                 }
                 Switch(
@@ -534,14 +535,14 @@ fun SettingsScreen(
                 Text(
                     text = "智能模式：根据上面设置的检测时间进行智能调整",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
                 )
             } else {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "已关闭：使用固定间隔（上方「检测间隔」分钟数）",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                 )
             }
         }
@@ -561,13 +562,13 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TokenStatChip("今日调用", "$callsToday 次", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                TokenStatChip("节约", "$savedToday 次", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                TokenStatChip("节约率", "$savedPct%", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                TokenStatChip("今日调用", "$callsToday 次", AppTheme.colors.primary, Modifier.weight(1f))
+                TokenStatChip("节约", "$savedToday 次", AppTheme.colors.tertiary, Modifier.weight(1f))
+                TokenStatChip("节约率", "$savedPct%", AppTheme.colors.tertiary, Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.1f))
             Spacer(Modifier.height(12.dp))
 
             // 总开关
@@ -631,7 +632,7 @@ fun SettingsScreen(
             )
 
             Spacer(Modifier.height(4.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.1f))
             Spacer(Modifier.height(8.dp))
 
             OutlinedTextField(
@@ -646,8 +647,8 @@ fun SettingsScreen(
             Text(
                 text = "达到上限后退化为本地规则判定，功能不中断",
                 fontSize = 11.sp,
-                color = if (tokenSavingEnabled) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+                color = if (tokenSavingEnabled) AppTheme.colors.onBackground.copy(alpha = 0.45f)
+                        else AppTheme.colors.onBackground.copy(alpha = 0.2f)
             )
         }
 
@@ -662,7 +663,7 @@ fun SettingsScreen(
                 text = "「屏幕文字预过滤」命中这些词时直接判定（不截图、不调 AI）。",
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
@@ -673,7 +674,7 @@ fun SettingsScreen(
                 Text(
                     text = "编辑特征词（${studyKeywords.lines().count { it.isNotBlank() }} + " +
                         "${entertainmentKeywords.lines().count { it.isNotBlank() }} 个词）",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AppTheme.colors.primary,
                     fontSize = 13.sp
                 )
             }
@@ -692,12 +693,12 @@ fun SettingsScreen(
                     "答题难度",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0 to "默认", 1 to "简单", 2 to "中等", 3 to "较难").forEach { (v, label) ->
-                        androidx.compose.material3.FilterChip(
+                        com.focusguard.app.ui.kit.FilterChip(
                             selected = challengeDiff == v,
                             onClick = {
                                 challengeDiff = v
@@ -772,7 +773,7 @@ fun SettingsScreen(
                     Text(
                         "Shizuku 需要先在它自己的应用里启动（无线调试或 adb），之后回到这里点授权。Dhizuku 则在 Dhizuku 应用内授予设备所有者。",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -799,9 +800,9 @@ fun SettingsScreen(
                             },
                             fontSize = 14.sp,
                             color = when {
-                                lockTaskOn -> MaterialTheme.colorScheme.tertiary
-                                dhizukuReady -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                                lockTaskOn -> AppTheme.colors.tertiary
+                                dhizukuReady -> AppTheme.colors.primary
+                                else -> AppTheme.colors.onBackground.copy(alpha = 0.6f)
                             }
                         )
                         Text(
@@ -812,7 +813,7 @@ fun SettingsScreen(
                                     "未生效原因：${com.focusguard.app.enhance.DhizukuEnhancer.lastError.ifBlank { "未连接" }}"
                             },
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                         )
                     }
                 }
@@ -831,12 +832,12 @@ fun SettingsScreen(
             Text(
                 text = "AI 判定娱乐并达到连续次数后，按下面的配置自动锁机",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
             Spacer(Modifier.height(12.dp))
 
             // 锁机时长
-            Text("锁机时长：$aiLockMinutes 分钟", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text("锁机时长：$aiLockMinutes 分钟", fontSize = 13.sp, color = AppTheme.colors.onBackground)
             Slider(
                 value = aiLockMinutes.toFloat(),
                 onValueChange = { aiLockMinutes = it.toInt() },
@@ -847,7 +848,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
 
             // 解锁强度
-            Text("解锁强度", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text("解锁强度", fontSize = 13.sp, color = AppTheme.colors.onBackground)
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -871,11 +872,11 @@ fun SettingsScreen(
                     else -> "4 级：无法提前解锁，只能等时间结束"
                 },
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
 
             Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.1f))
             Spacer(Modifier.height(10.dp))
 
             // 锁机前提醒
@@ -885,7 +886,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("锁机前弹出提醒", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                    Text("锁机前弹出提醒", fontSize = 14.sp, color = AppTheme.colors.onBackground)
                 }
                 Switch(checked = aiAlertEnabled, onCheckedChange = { aiAlertEnabled = it })
             }
@@ -899,7 +900,7 @@ fun SettingsScreen(
                         "宽限时间：$aiAlertDelaySeconds 秒"
                     },
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Slider(
                     value = aiAlertDelaySeconds.toFloat(),
@@ -910,7 +911,7 @@ fun SettingsScreen(
                 Text(
                     text = "宽限期内切回学习/工作应用即可免除本次锁机",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                 )
             }
         }
@@ -926,7 +927,7 @@ fun SettingsScreen(
             Text(
                 text = "判定娱乐后该应用封锁 $appBlockMinutes 分钟",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.55f)
             )
             Spacer(Modifier.height(10.dp))
             Slider(
@@ -938,7 +939,7 @@ fun SettingsScreen(
             Text(
                 text = "封锁期内打开该应用会被全屏挡住，退出后其他应用不受影响",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
             )
         }
 
@@ -952,7 +953,7 @@ fun SettingsScreen(
                 Text(
                     "当前只在检测到娱乐时弹一条横幅提醒，不封锁应用、不锁机。",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.55f)
                 )
             }
         }
@@ -966,14 +967,14 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(14.dp))
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                color = AppTheme.colors.outline.copy(alpha = 0.25f)
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "锁机箴言",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.8f)
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -988,7 +989,7 @@ fun SettingsScreen(
             )
 
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            HorizontalDivider(color = AppTheme.colors.outline.copy(alpha = 0.25f))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -997,15 +998,15 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("自勉句", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                    Text("自勉句", fontSize = 14.sp, color = AppTheme.colors.onBackground)
                     Text(
                         "答题前随机一句 · 可设等待秒数",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                         maxLines = 1
                     )
                 }
-                Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text("管理", fontSize = 12.sp, color = AppTheme.colors.primary)
             }
         }
 
@@ -1035,17 +1036,17 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("悬浮窗豁免", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                        Text("悬浮窗豁免", fontSize = 14.sp, color = AppTheme.colors.onBackground)
                         Text(
                             "锁机时允许弹出悬浮窗 · 当前 $count 个",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                             maxLines = 1
                         )
                     }
-                    Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("管理", fontSize = 12.sp, color = AppTheme.colors.primary)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1054,15 +1055,15 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("冻结豁免", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                        Text("冻结豁免", fontSize = 14.sp, color = AppTheme.colors.onBackground)
                         Text(
                             "锁机与 AI 执法都不冻结 · 当前 $freezeCount 个",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                             maxLines = 1
                         )
                     }
-                    Text("管理", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("管理", fontSize = 12.sp, color = AppTheme.colors.primary)
                 }
             }
             if (verifyOpen) {
@@ -1184,7 +1185,7 @@ fun SettingsScreen(
             }
             exportMsg?.let {
                 Spacer(Modifier.height(6.dp))
-                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                Text(it, fontSize = 12.sp, color = AppTheme.colors.tertiary)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -1192,7 +1193,7 @@ fun SettingsScreen(
             Text(
                 text = "包含设备信息、配置（密钥脱敏）、Token 统计与检测日志，排查问题时可分享给开发者",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
             )
         }
 
@@ -1289,7 +1290,7 @@ fun SettingsScreen(
             }
             updateMsg?.let {
                 Spacer(Modifier.height(6.dp))
-                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                Text(it, fontSize = 12.sp, color = AppTheme.colors.tertiary)
             }
             updateUrl?.let { url ->
                 Spacer(Modifier.height(6.dp))
@@ -1372,7 +1373,7 @@ fun SettingsScreen(
             components.forEachIndexed { index, (name, license, url) ->
                 if (index > 0) {
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.08f)
                     )
                 }
                 Column(
@@ -1393,12 +1394,12 @@ fun SettingsScreen(
                         name,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = AppTheme.colors.onBackground
                     )
                     Text(
                         "$license · $url",
                         fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                     )
                 }
             }
@@ -1717,7 +1718,7 @@ fun SettingsScreen(
         Text(
             text = "设置自动保存，改动即时生效",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+            color = AppTheme.colors.onBackground.copy(alpha = 0.4f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp),
@@ -1750,7 +1751,7 @@ private fun TokenSavingToggle(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = (if (highlight) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+            tint = (if (highlight) AppTheme.colors.tertiary else AppTheme.colors.primary)
                 .copy(alpha = contentAlpha),
             modifier = Modifier.size(20.dp)
         )
@@ -1760,13 +1761,13 @@ private fun TokenSavingToggle(
                 text = title,
                 fontSize = if (highlight) 15.sp else 14.sp,
                 fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = contentAlpha)
+                color = AppTheme.colors.onBackground.copy(alpha = contentAlpha)
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f * contentAlpha)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f * contentAlpha)
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -1775,8 +1776,8 @@ private fun TokenSavingToggle(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onBackground,
-                checkedTrackColor = if (highlight) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primaryContainer
+                checkedThumbColor = AppTheme.colors.onBackground,
+                checkedTrackColor = if (highlight) AppTheme.colors.tertiary else AppTheme.colors.primaryContainer
             )
         )
     }
@@ -1803,7 +1804,7 @@ private fun TokenStatChip(
         ) {
             Text(text = value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = color)
             Spacer(Modifier.height(2.dp))
-            Text(text = label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f))
+            Text(text = label, fontSize = 10.sp, color = AppTheme.colors.onBackground.copy(alpha = 0.55f))
         }
     }
 }
@@ -1816,7 +1817,7 @@ private fun SettingsGroupHeader(title: String) {
         text = title,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        color = AppTheme.colors.primary,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
     )
 }
@@ -1857,14 +1858,14 @@ fun SettingsSection(
             .fillMaxWidth()
             .glassSurface(
                 shape = cardShape,
-                tint = MaterialTheme.colorScheme.surfaceVariant,
+                tint = AppTheme.colors.surfaceVariant,
                 surfaceAlpha = 0.30f
             ),
         shape = cardShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = if (glassOn) null else BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            AppTheme.colors.outline.copy(alpha = 0.6f)
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (glassOn) Color.Transparent
@@ -1888,7 +1889,7 @@ fun SettingsSection(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = AppTheme.colors.primary,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -1896,14 +1897,14 @@ fun SettingsSection(
                     text = title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (!expanded && summary != null) {
                     Text(
                         text = summary,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = AppTheme.colors.onSurfaceVariant,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1911,7 +1912,7 @@ fun SettingsSection(
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "收起" else "展开",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = AppTheme.colors.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
                         .rotate(arrow.value)
@@ -1972,6 +1973,6 @@ fun EnforcementModeSelector(
             Settings.EnforcementMode.WARN -> "只弹横幅提醒，不锁机"
         },
         fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+        color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
     )
 }

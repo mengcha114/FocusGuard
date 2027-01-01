@@ -15,7 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,17 +58,17 @@ fun FxSection(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        .background(AppTheme.colors.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Icon(icon, null, tint = AppTheme.colors.primary, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(10.dp))
             }
             Column {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.onSurface)
                 if (subtitle != null) {
-                    Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(subtitle, fontSize = 12.sp, color = AppTheme.colors.onSurfaceVariant)
                 }
             }
         }
@@ -86,7 +86,7 @@ fun FxOption(
     caption: String? = null,
     enabled: Boolean = true
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = AppTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
         if (selected) scheme.primary.copy(alpha = 0.16f) else scheme.surface.copy(alpha = 0.5f),
@@ -174,15 +174,15 @@ fun FxPrimaryButton(
             onClick = onClick,
             backdrop = backdrop!!,
             modifier = modifier.fillMaxWidth(),
-            tint = MaterialTheme.colorScheme.primary,
-            surfaceColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.76f),
+            tint = AppTheme.colors.primary,
+            surfaceColor = AppTheme.colors.primary.copy(alpha = 0.76f),
             height = 56.dp
         ) {
             if (icon != null) {
                 Icon(
                     icon,
                     null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = AppTheme.colors.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -190,7 +190,7 @@ fun FxPrimaryButton(
                 text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary
+                color = AppTheme.colors.onPrimary
             )
         }
         return
@@ -213,7 +213,7 @@ fun FxPrimaryButton(
 
 /** 提示条（信息 / 警告）。 */
 @Composable
-fun FxNotice(text: String, tone: Color = MaterialTheme.colorScheme.primary, icon: ImageVector? = null) {
+fun FxNotice(text: String, tone: Color = AppTheme.colors.primary, icon: ImageVector? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -227,7 +227,7 @@ fun FxNotice(text: String, tone: Color = MaterialTheme.colorScheme.primary, icon
             Icon(icon, null, tint = tone, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 19.sp)
+        Text(text, fontSize = 13.sp, color = AppTheme.colors.onSurface, lineHeight = 19.sp)
     }
 }
 

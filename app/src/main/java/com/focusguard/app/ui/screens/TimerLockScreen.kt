@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,7 @@ import com.focusguard.app.enhance.DefenseStatusReader
 import com.focusguard.app.ui.components.*
 import com.focusguard.app.util.PermissionChecker
 import kotlinx.coroutines.delay
+import androidx.compose.material3.ExperimentalMaterial3Api
 
 /**
  * 锁机配置页。
@@ -109,24 +110,24 @@ fun TimerLockScreen(onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = MaterialTheme.colorScheme.onBackground)
+                Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = AppTheme.colors.onBackground)
             }
             Spacer(Modifier.width(4.dp))
             Column {
-                Text("强制锁机", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text("强制锁机", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.onBackground)
                 Text(
                     "锁机方式 · ${defense.lockPath}",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = AppTheme.colors.onSurfaceVariant
                 )
                 Text(
                     "防破解 · ${defense.antiCrackLabel}",
                     fontSize = 12.sp,
                     color = when {
-                        !defense.antiCrackRequested -> MaterialTheme.colorScheme.error
+                        !defense.antiCrackRequested -> AppTheme.colors.error
                         defense.blockingRequested && !defense.antiCrackEffective ->
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        else -> MaterialTheme.colorScheme.primary
+                            AppTheme.colors.onSurfaceVariant
+                        else -> AppTheme.colors.primary
                     }
                 )
             }
@@ -144,28 +145,28 @@ fun TimerLockScreen(onBack: () -> Unit) {
         FxExpand(visible = !accessibilityOn) {
             FxNotice(
                 text = "需要开启无障碍服务才能锁机：用于拦截切换到其他应用",
-                tone = MaterialTheme.colorScheme.error,
+                tone = AppTheme.colors.error,
                 icon = Icons.Default.Info
             )
         }
         FxExpand(visible = !defense.overlay && accessibilityOn) {
             FxNotice(
                 text = "未授予悬浮窗权限，锁机页可能被手势切走。建议在权限页授予悬浮窗权限；授权 Dhizuku 后可用系统锁机页。",
-                tone = MaterialTheme.colorScheme.error,
+                tone = AppTheme.colors.error,
                 icon = Icons.Default.Warning
             )
         }
         FxExpand(visible = !defense.antiCrackRequested) {
             FxNotice(
                 text = "防破解未开启：清数据、卸载、自动答题仍可绕过。可在设置 → 锁机加固中一键开启推荐组合。",
-                tone = MaterialTheme.colorScheme.error,
+                tone = AppTheme.colors.error,
                 icon = Icons.Default.Shield
             )
         }
         FxExpand(visible = defense.blockingRequested && !defense.antiCrackEffective) {
             FxNotice(
                 text = "防破解已开启，但当前设备无法冻结工具：需要 Shizuku 或 Dhizuku 授权后才会生效。",
-                tone = MaterialTheme.colorScheme.onSurfaceVariant,
+                tone = AppTheme.colors.onSurfaceVariant,
                 icon = Icons.Default.Info
             )
         }
@@ -191,7 +192,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                         // 定时锁机：直接复用设置页同一套计划界面（形态与番茄/持续一致）
                         com.focusguard.app.ui.components.ScheduledLockSection(locked = lockActive)
                     } else if (mode == LockMode.PLAIN) {
-                        Text("时长", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("时长", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                         FxOptionRow(
                             options = listOf(15, 30, 45, 60),
                             selected = selectedMinutes,
@@ -216,7 +217,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                             }
                         )
                     } else {
-                        Text("专注 / 休息", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("专注 / 休息", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                         FxOptionRow(
                             options = pomodoroPresets,
                             selected = workMinutes to breakMinutes,
@@ -250,7 +251,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                                 }
                             )
                         }
-                        Text("轮数", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("轮数", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                         FxOptionRow(
                             options = listOf(2, 4, 6, 8),
                             selected = pomodoroRounds,
@@ -261,7 +262,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                         Text(
                             "共 ${pomodoroRounds * workMinutes} 分钟专注 + ${pomodoroRounds * breakMinutes} 分钟休息，阶段切换时会通知你",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = AppTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -308,8 +309,8 @@ fun TimerLockScreen(onBack: () -> Unit) {
                         else -> "完全无法提前解锁，也不能暂停，只能等时间结束"
                     },
                     fontSize = 12.sp,
-                    color = if (level == 4) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (level == 4) AppTheme.colors.error
+                    else AppTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -322,7 +323,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
             icon = Icons.Default.PauseCircle
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("允许暂停", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text("允许暂停", fontSize = 14.sp, color = AppTheme.colors.onSurface, modifier = Modifier.weight(1f))
                 Switch(
                     checked = pauseEnabled && pauseAllowed,
                     onCheckedChange = { pauseEnabled = it },
@@ -330,7 +331,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                 )
             }
             FxExpand(visible = pauseEnabled && pauseAllowed) {
-                Text("暂停次数", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("暂停次数", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                 FxOptionRow(
                     options = listOf(1, 2, 3, 5),
                     selected = pauseQuota,
@@ -338,7 +339,7 @@ fun TimerLockScreen(onBack: () -> Unit) {
                     onSelect = { pauseQuota = it },
                     enabled = !lockActive
                 )
-                Text("每次时长", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("每次时长", fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
                 FxOptionRow(
                     options = listOf(3, 5, 10, 15),
                     selected = pauseMinutes,
@@ -437,7 +438,7 @@ private fun ConfirmLockDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.primary) },
+        icon = { Icon(Icons.Default.Lock, null, tint = AppTheme.colors.primary) },
         title = { Text("确认开始锁机") },
         text = {
             // 小屏/大字体下内容会超出弹窗高度（防护说明 + 强度 4 提示最长），
@@ -451,7 +452,7 @@ private fun ConfirmLockDialog(
                     fontSize = 40.sp,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AppTheme.colors.primary,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 SummaryRow("模式", mode.label)
@@ -467,13 +468,13 @@ private fun ConfirmLockDialog(
                     Text(
                         defense.gaps.take(2).joinToString("；"),
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
                 if (strength == LockState.STRENGTH_LOCKED_FOREVER) {
                     FxNotice(
                         text = "强度 4 开始后无法以任何方式提前结束。",
-                        tone = MaterialTheme.colorScheme.error,
+                        tone = AppTheme.colors.error,
                         icon = Icons.Default.Warning
                     )
                 }
@@ -494,8 +495,8 @@ private fun ConfirmLockDialog(
 @Composable
 private fun SummaryRow(key: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(key, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+        Text(key, fontSize = 14.sp, color = AppTheme.colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = AppTheme.colors.onSurface)
     }
 }
 

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +107,7 @@ class AlertActivity : ComponentActivity() {
         val countdown = intent.getIntExtra(EXTRA_COUNTDOWN, 0)
 
         setContent {
+            com.focusguard.app.ui.kit.AppThemeRoot {
             AlertCard(
                 title = title,
                 message = message,
@@ -129,6 +130,7 @@ class AlertActivity : ComponentActivity() {
                     finish()
                 }
             )
+                    }
         }
 
         // 8 秒后自动关闭，避免一直占住屏幕
@@ -148,7 +150,7 @@ private fun AlertCard(
     onOpenApp: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val palette = remember(context) {
+    val palette = remember(context, AppUiState.kit) {
         com.focusguard.app.ui.theme.FocusColors.paletteForLockScreen(
             com.focusguard.app.data.Settings(context).themeMode,
             context

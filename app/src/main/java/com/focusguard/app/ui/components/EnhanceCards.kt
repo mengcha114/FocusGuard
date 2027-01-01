@@ -9,7 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,7 +113,7 @@ fun LockHardeningCard() {
             if (!guardedSecurityOff(blockReset, value, apply)) apply()
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+        HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
         val settings = remember { com.focusguard.app.data.Settings(context) }
 
@@ -268,12 +268,12 @@ fun LockHardeningCard() {
             "锁机期间的系统加固（逐项即时保存、**不需要答题**；只在锁机期间生效，锁机结束自动撤销）",
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.7f)
         )
         Text(
             "默认开启",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
         )
         // 只列出"当前权限下能真正生效"的项：未授权 Dhizuku/Shizuku/设备管理员时，
         // 高级加固一律不显示（用户要求：没授权只显示一般设置），授权后自动出现。
@@ -310,7 +310,7 @@ fun LockHardeningCard() {
         Text(
             "可选加固（默认关闭，按需打开）",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
         )
         LockPolicies.Hardening.entries.filterNot { it.defaultOn }.filter { hardeningUsable(it) }.forEach { item ->
             var on by remember(item.key) {
@@ -340,7 +340,7 @@ fun LockHardeningCard() {
                 "另有 $hiddenHardening 项高级加固需要 Dhizuku 授权或开启系统设备管理员，授权后会自动出现在这里",
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
         }
 
@@ -383,12 +383,12 @@ fun AntiCrackStatusCard(status: DefenseStatus, onEnable: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f)),
         colors = CardDefaults.cardColors(
             containerColor = if (active) {
-                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)
+                AppTheme.colors.tertiary.copy(alpha = 0.18f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                AppTheme.colors.surfaceVariant
             }
         )
     ) {
@@ -400,30 +400,30 @@ fun AntiCrackStatusCard(status: DefenseStatus, onEnable: () -> Unit) {
                 "防破解",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = AppTheme.colors.onSurface
             )
             Text(
                 status.antiCrackLabel,
                 fontSize = 13.sp,
-                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (active) AppTheme.colors.primary else AppTheme.colors.onSurfaceVariant
             )
             Text(
                 "锁机方式：${status.lockPath}",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = AppTheme.colors.onSurfaceVariant
             )
             if (status.gaps.isNotEmpty()) {
                 Text(
                     status.gaps.take(4).joinToString("\n"),
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = AppTheme.colors.onSurfaceVariant
                 )
                 if (status.gaps.size > 4) {
                     Text(
                         "另有 ${status.gaps.size - 4} 项缺口，见权限设置",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -453,7 +453,7 @@ fun DefensePresetDialog(onDismiss: () -> Unit, onApplied: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Security, null, tint = MaterialTheme.colorScheme.primary) },
+        icon = { Icon(Icons.Default.Security, null, tint = AppTheme.colors.primary) },
         title = { Text("开启防破解") },
         text = {
             Column(
@@ -504,12 +504,12 @@ internal fun SwitchRow(
                 title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                color = if (enabled) AppTheme.colors.onSurface
+                else AppTheme.colors.onSurface.copy(alpha = 0.45f)
             )
             if (hint != null) {
                 Text(hint, fontSize = 11.sp, lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = AppTheme.colors.onSurfaceVariant)
             }
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
@@ -609,13 +609,13 @@ fun ShizukuStatusCard() {
             Text(
                 "识别到 $crackCount 个破解/自动化工具（锁机期间按加固开关冻结或隐藏）：" +
                     crackNames.joinToString("、").take(80),
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.error
+                fontSize = 11.sp, color = AppTheme.colors.error
             )
         }
         Text(
             "锁机加固：已启用 ${LockPolicies.enabledHardeningCount(context)} 项" +
                 "（在「加固」卡里逐项开关；需要 Dhizuku，未就绪时会在就绪后自动生效）",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant
         )
         // AI 对话下达的冻结属于「放宽需答题」的范围：设置页解冻同样要先答题，
         // 否则这里的「强制解冻 / 全部解冻」就成了绕过答题的后门。
@@ -648,7 +648,7 @@ fun ShizukuStatusCard() {
             Text(
                 "冻结中：$frozenCount 个应用。正常应在锁机结束后自动解冻；" +
                     "若一直没解开，点下面「强制解冻」并选择路径",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.error
+                fontSize = 11.sp, color = AppTheme.colors.error
             )
             OutlinedButton(onClick = { showUnfreezeDialog = true }) { Text("强制解冻") }
             if (showUnfreezeDialog) {
@@ -676,7 +676,7 @@ fun ShizukuStatusCard() {
                     },
                     dismissButton = {
                         TextButton(onClick = { showUnfreezeDialog = false }) {
-                            Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("取消", color = AppTheme.colors.onSurfaceVariant)
                         }
                     },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
@@ -688,7 +688,7 @@ fun ShizukuStatusCard() {
             Text(
                 "检测到 ${suspendedList.size} 个应用仍处于系统挂起状态（冻结记录可能已丢失）。" +
                     "点「全部解冻」一次性解开",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.error
+                fontSize = 11.sp, color = AppTheme.colors.error
             )
             OutlinedButton(onClick = {
                 guardedUnfreeze {
@@ -743,12 +743,12 @@ private fun StatusRow(title: String, ok: Boolean, detail: String) {
         Icon(
             imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.Close,
             contentDescription = null,
-            tint = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+            tint = if (ok) AppTheme.colors.tertiary else AppTheme.colors.error,
             modifier = Modifier.size(16.dp)
         )
         Spacer(Modifier.width(8.dp))
-        Text(title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
+        Text(title, fontSize = 13.sp, color = AppTheme.colors.onSurface,
             modifier = Modifier.weight(1f))
-        Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(detail, fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant)
     }
 }

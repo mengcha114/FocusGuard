@@ -10,7 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -70,13 +70,13 @@ fun HomeScreen(
                         Text(
                             text = greeting(),
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = AppTheme.colors.onSurfaceVariant
                         )
                         Text(
                             text = "专注卫士",
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = AppTheme.colors.onBackground
                         )
                     }
                     // 常见问题：主页右上角
@@ -96,11 +96,11 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatCard("今日检测", todayChecks, "次", Icons.Default.Analytics,
-                        MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        AppTheme.colors.primary, Modifier.weight(1f))
                     StatCard("专注指数", focusScore, "%", Icons.Default.Star,
-                        MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                        AppTheme.colors.tertiary, Modifier.weight(1f))
                     StatCard("违规", violations, "次", Icons.Default.Warning,
-                        MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                        AppTheme.colors.error, Modifier.weight(1f))
                 }
             }
         }
@@ -121,8 +121,8 @@ fun HomeScreen(
                             .then(Modifier.liquidElastic()),
                         shape = RoundedCornerShape(18.dp),
                         colors = if (serviceRunning) ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
-                            contentColor = MaterialTheme.colorScheme.error
+                            containerColor = AppTheme.colors.error.copy(alpha = 0.16f),
+                            contentColor = AppTheme.colors.error
                         ) else ButtonDefaults.buttonColors()
                     ) {
                         androidx.compose.animation.AnimatedContent(
@@ -145,7 +145,7 @@ fun HomeScreen(
                             .height(56.dp)
                             .then(Modifier.liquidElastic()),
                         shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.dp, AppTheme.colors.outline)
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -177,14 +177,14 @@ fun HomeScreen(
                             .pressScale(mistakeInteraction, 0.98f)
                             .glassSurface(
                                 shape = mistakeShape,
-                                tint = MaterialTheme.colorScheme.surfaceVariant,
+                                tint = AppTheme.colors.surfaceVariant,
                                 surfaceAlpha = 0.30f
                             ),
                         shape = mistakeShape,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         border = if (glassOn) null else BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                            AppTheme.colors.outline.copy(alpha = 0.6f)
                         ),
                         colors = CardDefaults.cardColors(
                             containerColor = if (glassOn) Color.Transparent
@@ -201,7 +201,7 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Default.Book,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = AppTheme.colors.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -209,14 +209,14 @@ fun HomeScreen(
                                         text = "错题本",
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onBackground
+                                        color = AppTheme.colors.onBackground
                                     )
                                 }
                                 Text(
                                     text = if (mistakes.isEmpty()) "暂无错题"
                                     else "共 ${mistakes.size} 道",
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
@@ -224,7 +224,7 @@ fun HomeScreen(
                                 text = if (mistakes.isEmpty()) "答错的题目会自动记在这里，可展开看解析"
                                 else "点开查看错题与解析",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                                color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                             )
                         }
                     }
@@ -238,7 +238,7 @@ fun HomeScreen(
                     text = "最近检测",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = AppTheme.colors.onBackground,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -254,10 +254,10 @@ fun HomeScreen(
                             .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Default.Insights, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.Insights, null, tint = AppTheme.colors.onSurfaceVariant, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.height(8.dp))
-                        Text("暂无检测记录", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("开始守护后，这里会显示 AI 的判断", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                        Text("暂无检测记录", color = AppTheme.colors.onSurfaceVariant)
+                        Text("开始守护后，这里会显示 AI 的判断", fontSize = 12.sp, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f))
                     }
                 }
             }
@@ -320,7 +320,7 @@ private fun StaggerIn(index: Int, content: @Composable () -> Unit) {
 /** 主状态卡：专注指数环 + 守护状态脉冲点 + 健康诊断。 */
 @Composable
 private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = AppTheme.colors
     val accent = if (serviceRunning) scheme.primary else scheme.onSurfaceVariant
     val on = animationsEnabled()
 
@@ -444,7 +444,7 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
 
 @Composable
 private fun Modifier.inkCardCompatBorder(): Modifier = this.border(
-    1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(24.dp)
+    1.dp, AppTheme.colors.outline.copy(alpha = 0.5f), RoundedCornerShape(24.dp)
 )
 
 /** 统计卡：数值从 0 计数增长。 */
@@ -483,15 +483,15 @@ fun StatCard(
                 text = shown.value.toInt().toString(),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = AppTheme.colors.onSurface
             )
             Spacer(Modifier.width(2.dp))
-            Text(unit, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+            Text(unit, fontSize = 12.sp, color = AppTheme.colors.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
         }
         Text(
             text = title,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = AppTheme.colors.onSurfaceVariant
         )
     }
 }
@@ -504,9 +504,9 @@ fun LogItem(
     confidence: Float
 ) {
     val color = when (classification) {
-        "STUDY_WORK" -> MaterialTheme.colorScheme.tertiary
-        "ENTERTAINMENT" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        "STUDY_WORK" -> AppTheme.colors.tertiary
+        "ENTERTAINMENT" -> AppTheme.colors.error
+        else -> AppTheme.colors.onSurfaceVariant
     }
     val label = when (classification) {
         "STUDY_WORK" -> "学习/工作"
@@ -521,14 +521,14 @@ fun LogItem(
             .fillMaxWidth()
             .glassSurface(
                 shape = cardShape,
-                tint = MaterialTheme.colorScheme.surfaceVariant,
+                tint = AppTheme.colors.surfaceVariant,
                 surfaceAlpha = 0.30f
             ),
         shape = cardShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = if (glassOn) null else BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            AppTheme.colors.outline.copy(alpha = 0.6f)
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (glassOn) Color.Transparent
@@ -546,13 +546,13 @@ fun LogItem(
                 Text(
                     text = time,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = reason,
                     fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = AppTheme.colors.onBackground,
                     maxLines = 2
                 )
             }
@@ -615,14 +615,14 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
             .pressScale(memoInteraction, 0.98f)
             .glassSurface(
                 shape = cardShape,
-                tint = MaterialTheme.colorScheme.surfaceVariant,
+                tint = AppTheme.colors.surfaceVariant,
                 surfaceAlpha = 0.30f
             ),
         shape = cardShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = if (glassOn) null else BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            AppTheme.colors.outline.copy(alpha = 0.6f)
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (glassOn) Color.Transparent
@@ -639,7 +639,7 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
                     Icon(
                         imageVector = Icons.Default.Checklist,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = AppTheme.colors.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -647,14 +647,14 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
                         text = "备忘录",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = AppTheme.colors.onBackground
                     )
                 }
                 Text(
                     text = if (items.isEmpty()) "暂无待办"
                     else "待办 ${pending.size} · 已完成 $doneCount",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                 )
             }
 
@@ -668,7 +668,7 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
                         "全部完成了，做得不错"
                     },
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                 )
             } else {
                 pending.take(3).forEach { item ->
@@ -684,7 +684,7 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
                     Text(
                         text = "…还有 ${pending.size - 3} 条",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.35f),
                         modifier = Modifier.padding(start = 26.dp, top = 2.dp)
                     )
                 }
@@ -696,7 +696,7 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("打开备忘录", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                Text("打开备忘录", color = AppTheme.colors.primary, fontSize = 13.sp)
             }
         }
     }
@@ -706,9 +706,9 @@ private fun MemoCard(onOpenMemo: () -> Unit) {
 @Composable
 private fun MemoRow(item: MemoItem, onToggle: () -> Unit) {
     val priorityColor = when (item.priority) {
-        2 -> MaterialTheme.colorScheme.error
-        1 -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.primary
+        2 -> AppTheme.colors.error
+        1 -> AppTheme.colors.primary
+        else -> AppTheme.colors.primary
     }
     Row(
         modifier = Modifier
@@ -727,7 +727,7 @@ private fun MemoRow(item: MemoItem, onToggle: () -> Unit) {
                 imageVector = if (item.done) Icons.Default.CheckCircle
                 else Icons.Default.RadioButtonUnchecked,
                 contentDescription = if (item.done) "标记未完成" else "标记完成",
-                tint = if (item.done) MaterialTheme.colorScheme.tertiary else priorityColor,
+                tint = if (item.done) AppTheme.colors.tertiary else priorityColor,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -736,7 +736,7 @@ private fun MemoRow(item: MemoItem, onToggle: () -> Unit) {
             Text(
                 text = item.text,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (item.done) 0.35f else 0.85f),
+                color = AppTheme.colors.onBackground.copy(alpha = if (item.done) 0.35f else 0.85f),
                 textDecoration = if (item.done) {
                     androidx.compose.ui.text.style.TextDecoration.LineThrough
                 } else null,
@@ -752,8 +752,8 @@ private fun MemoRow(item: MemoItem, onToggle: () -> Unit) {
                 Text(
                     text = tags.joinToString(" · "),
                     fontSize = 10.sp,
-                    color = if (item.overdue) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                    color = if (item.overdue) AppTheme.colors.error
+                    else AppTheme.colors.onBackground.copy(alpha = 0.4f)
                 )
             }
         }

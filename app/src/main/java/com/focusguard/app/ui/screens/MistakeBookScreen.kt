@@ -1,5 +1,7 @@
 package com.focusguard.app.ui.screens
 
+import com.focusguard.app.ui.kit.*
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,15 +12,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.focusguard.app.ui.kit.Button
+import com.focusguard.app.ui.kit.Checkbox
+import com.focusguard.app.ui.kit.Icon
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.IconButton
+import com.focusguard.app.ui.kit.OutlinedButton
+import com.focusguard.app.ui.kit.OutlinedTextField
+import com.focusguard.app.ui.kit.Text
+import com.focusguard.app.ui.kit.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +47,11 @@ private fun MistakeCard(
 ) {
     val shape = com.focusguard.app.ui.theme.appCardShape()
     val base = if (isGlassActive()) {
-        Modifier.clip(shape).glassSurface(shape = shape, tint = MaterialTheme.colorScheme.surfaceVariant, surfaceAlpha = 0.26f)
+        Modifier.clip(shape).glassSurface(shape = shape, tint = AppTheme.colors.surfaceVariant, surfaceAlpha = 0.26f)
     } else {
         Modifier.clip(shape)
             .background(com.focusguard.app.ui.theme.cardContainer())
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), shape)
+            .border(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f), shape)
     }
     Column(
         modifier
@@ -66,7 +68,7 @@ fun MistakeBookScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { MistakeStore(context) }
     val settings = remember { Settings(context) }
-    val palette = remember(settings.themeMode) { FocusColors.paletteFor(settings.themeMode, context) }
+    val palette = remember(settings.themeMode, AppUiState.kit) { FocusColors.paletteFor(settings.themeMode, context) }
     var items by remember { mutableStateOf(store.all()) }
     var open by remember { mutableStateOf(-1) }
     var selectMode by remember { mutableStateOf(false) }

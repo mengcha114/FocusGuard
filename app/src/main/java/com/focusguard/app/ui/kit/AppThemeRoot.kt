@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.focusguard.app.ui.theme.FocusColors
 import com.focusguard.app.ui.theme.FocusGuardTheme
 import com.focusguard.app.ui.theme.ThemeState
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -65,6 +66,7 @@ fun AppThemeRoot(content: @Composable () -> Unit) {
             ) {
                 val cs = MaterialTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
+                FocusColors.setKitPaletteOverride(null)
                 CompositionLocalProvider(
                     LocalAppUiKit provides AppUiKit.FOCUS,
                     LocalAppColors provides colors
@@ -86,6 +88,7 @@ fun AppThemeRoot(content: @Composable () -> Unit) {
             MochiTheme(look = look, isDark = isDark) {
                 val cs = MochiTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
+                FocusColors.setKitPaletteOverride(colors.toFocusPalette())
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MOCHI,
@@ -117,6 +120,7 @@ fun AppThemeRoot(content: @Composable () -> Unit) {
             MiuixTheme(controller = controller) {
                 val cs = MiuixTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
+                FocusColors.setKitPaletteOverride(colors.toFocusPalette())
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MIUIX,

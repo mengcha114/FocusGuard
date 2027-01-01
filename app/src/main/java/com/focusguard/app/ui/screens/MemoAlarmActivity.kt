@@ -1,5 +1,7 @@
 package com.focusguard.app.ui.screens
 
+import com.focusguard.app.ui.kit.*
+
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -13,12 +15,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.focusguard.app.ui.kit.Button
+import com.focusguard.app.ui.kit.ButtonDefaults
+import com.focusguard.app.ui.kit.Icon
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.OutlinedButton
+import com.focusguard.app.ui.kit.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -78,10 +80,7 @@ class MemoAlarmActivity : ComponentActivity() {
         })
 
         setContent {
-            FocusGuardTheme(
-                themeMode = ThemeState.mode,
-                accentOverride = ThemeState.accent
-            ) {
+            com.focusguard.app.ui.kit.AppThemeRoot {
                 val palette = FocusColors.paletteFor(
                     ThemeState.mode,
                     this,

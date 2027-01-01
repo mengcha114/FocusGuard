@@ -162,7 +162,20 @@ object FocusColors {
      * 按主题模式取调色板（全应用、锁机页、悬浮窗统一入口）。
      * [accentOverride] 为自定义强调色（0 = 不覆盖），会自动校正对比度。
      */
+    /**
+     * 界面组件库（Mochi/Miuix）模式下的调色板覆写。
+     * AppThemeRoot 会在进入对应主题时设置；旧的自定义配色页面（锁机/答题/备忘录等）
+     * 也会读取到这里，从而随所选组件库换色。原生模式为 null，保持原主题。
+     */
+    @Volatile
+    private var kitPaletteOverride: Palette? = null
+
+    fun setKitPaletteOverride(palette: Palette?) {
+        kitPaletteOverride = palette
+    }
+
     fun paletteFor(mode: Int, context: Context? = null, accentOverride: Int = 0): Palette {
+        kitPaletteOverride?.let { return it }
         val style = ThemeModes.styleOf(mode)
         val dark = when (ThemeModes.appearanceOf(mode)) {
             ThemeModes.APPEARANCE_DARK -> true

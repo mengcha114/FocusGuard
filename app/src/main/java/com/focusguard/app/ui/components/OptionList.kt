@@ -1,5 +1,7 @@
 package com.focusguard.app.ui.components
 
+import com.focusguard.app.ui.kit.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,8 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,10 +33,10 @@ fun OptionList(
     selected: String,
     multi: Boolean,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    selectedColor: Color = MaterialTheme.colorScheme.primary,
-    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    containerColor: Color = AppTheme.colors.surfaceVariant,
+    contentColor: Color = AppTheme.colors.onSurfaceVariant,
+    selectedColor: Color = AppTheme.colors.primary,
+    selectedContentColor: Color = AppTheme.colors.onPrimary,
     onSelect: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

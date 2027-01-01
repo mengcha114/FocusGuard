@@ -368,10 +368,7 @@ object AppBlockOverlay {
         val view = androidx.compose.ui.platform.ComposeView(context)
         attachOwners(view)
         view.setContent {
-            com.focusguard.app.ui.theme.FocusGuardTheme(
-                themeMode = com.focusguard.app.ui.theme.ThemeState.mode,
-                accentOverride = com.focusguard.app.ui.theme.ThemeState.accent
-            ) {
+            com.focusguard.app.ui.kit.AppThemeRoot {
                 AppBlockContent(
                     appLabel = labelState.value,
                     usedMinutes = usedState.value,

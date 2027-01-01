@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -46,6 +46,9 @@ import com.focusguard.app.ui.liquid.LiquidBottomTab
 import com.focusguard.app.ui.liquid.LiquidBottomTabs
 import com.focusguard.app.ui.liquid.LiquidTab
 import com.kyant.backdrop.backdrops.layerBackdrop
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 
 /** 底栏顶层页面。 */
 private val topLevelRoutes = setOf("home", "apps", "timer_lock", "ai_chat", "settings")
@@ -339,7 +342,7 @@ class MainActivity : ComponentActivity() {
             if (startupSafeMode && !fallbackLockPage) {
                 // 上次启动异常：本次直接给一个极简页，不渲染主界面（重活都不做），
                 // 保证一定能打开，并把轨迹/诊断交到用户手上
-                SafeModeScreen(
+                com.focusguard.app.ui.kit.AppThemeRoot { SafeModeScreen(
                     onRetryNormal = {
                         runCatching { com.focusguard.app.util.StartupTrace.markHealthy(this) }
                         startupSafeMode = false
@@ -363,12 +366,12 @@ class MainActivity : ComponentActivity() {
                             ).show()
                         }
                     }
-                )
+                ) }
                 return@setContent
             }
             if (fallbackLockPage) {
                 // 锁机中但锁机页没起来：显示"锁机进行中"兜底页（含自动重试与手动入口）
-                LockRedirectFallback(
+                com.focusguard.app.ui.kit.AppThemeRoot { LockRedirectFallback(
                     onOpenLock = {
                         runCatching {
                             com.focusguard.app.enforce.LockScreenActivity.show(
@@ -376,7 +379,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                )
+                ) }
                 return@setContent
             }
             // 上次若出过错：直接把原因弹出来、可一键复制（取不到日志文件时的唯一入口）
@@ -400,6 +403,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             if (crashText.isNotBlank()) {
+                com.focusguard.app.ui.kit.AppThemeRoot {
                 AlertDialog(
                     onDismissRequest = {
                         com.focusguard.app.FocusGuardApp.ackCrashLog(this, crashModified)
@@ -432,9 +436,11 @@ class MainActivity : ComponentActivity() {
                         }) { Text("关闭") }
                     }
                 )
+                            }
             }
             // 自动检测到新版本：弹提醒（同一个版本只弹一次）
-            pendingUpdate?.let { info ->
+            pendingUpdate?.let {
+                com.focusguard.app.ui.kit.AppThemeRoot { info ->
                 AlertDialog(
                     onDismissRequest = {
                         appSettings.updatePromptedTag = info.tag
@@ -507,6 +513,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                            }
             }
             com.focusguard.app.ui.kit.AppThemeRoot {
                 val navController = rememberNavController()
@@ -522,7 +529,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // 首次启动免责声明
                 if (showDisclaimer) {
-                    androidx.compose.material3.AlertDialog(
+                    com.focusguard.app.ui.kit.AlertDialog(
                         onDismissRequest = { /* 不允许直接关闭，必须选择 */ },
                         title = { Text("免责声明与隐私说明") },
                         text = {
@@ -549,7 +556,7 @@ class MainActivity : ComponentActivity() {
                         dismissButton = {
                             TextButton(onClick = {
                                 android.os.Process.killProcess(android.os.Process.myPid())
-                            }) { Text("不同意，退出", color = MaterialTheme.colorScheme.error) }
+                            }) { Text("不同意，退出", color = AppTheme.colors.error) }
                         }
                     )
                 }
@@ -582,7 +589,7 @@ class MainActivity : ComponentActivity() {
                     // 液态玻璃的背景抓取：把「纯色/渐变/光晕/自定义图」录进离屏图层，
                     // 卡片用 drawBackdrop 采样它做真实折射；只录背景、不录前景内容，
                     // 避免卡片采样到自身造成递归。
-                    val bgColor = MaterialTheme.colorScheme.background
+                    val bgColor = AppTheme.colors.background
                     val bgBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop {
                         drawRect(bgColor)
                         drawContent()
@@ -615,9 +622,9 @@ class MainActivity : ComponentActivity() {
                         rootAppearance.glow, rootAppearance.glowIntensity,
                         rootAppearance.glowMotion, rootAppearance.gradientStyle,
                         rootAppearance.liquidBlur,
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.tertiary
+                        AppTheme.colors.background,
+                        AppTheme.colors.primary,
+                        AppTheme.colors.tertiary
                     )
                     LaunchedEffect(blurKey) {
                         // 等背景真的画出来（首帧可能还是空图层），最多重试 4 次
@@ -656,7 +663,7 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(AppTheme.colors.background)
                     ) {
                         // 全局背景层：纯色 / 渐变 / 网格 / 自定义图片 + 流光光晕（设置里可调）
                         androidx.compose.foundation.layout.Box(
@@ -721,7 +728,7 @@ class MainActivity : ComponentActivity() {
                                         restoreState = true
                                     }
                                 }
-                                val isLightBar = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                                val isLightBar = AppTheme.colors.background.luminance() > 0.5f
                                 val barTuning = com.focusguard.app.ui.theme.liquidTuning(
                                     liquidAppearance,
                                     isLightBar
@@ -771,7 +778,7 @@ class MainActivity : ComponentActivity() {
                             NavigationBar(
                                 // 跟随「底栏不透明度」设置：40%→0.76 / 78%→0.91 / 100%→1.0
                                 // 原来写死 0.92，用户调了液态底栏透明度后切到普通模式会失效
-                                containerColor = MaterialTheme.colorScheme.surface.copy(
+                                containerColor = AppTheme.colors.surface.copy(
                                     alpha = 0.60f + 0.40f *
                                         (liquidAppearance.barOpacity.coerceIn(40, 100) / 100f)
                                 ),
@@ -1614,7 +1621,7 @@ private fun LockRedirectFallback(onOpenLock: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(AppTheme.colors.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1626,12 +1633,12 @@ private fun LockRedirectFallback(onOpenLock: () -> Unit) {
                 "锁机进行中",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = AppTheme.colors.onBackground
             )
             Text(
                 "正在恢复锁机界面…若一直停在这里，点下面的按钮",
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                color = AppTheme.colors.onBackground.copy(alpha = 0.6f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Button(onClick = onOpenLock, shape = RoundedCornerShape(12.dp)) {
@@ -1650,7 +1657,7 @@ private fun SafeModeScreen(onRetryNormal: () -> Unit, onCopyDiag: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(AppTheme.colors.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1662,18 +1669,18 @@ private fun SafeModeScreen(onRetryNormal: () -> Unit, onCopyDiag: () -> Unit) {
                 "安全模式",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = AppTheme.colors.onBackground
             )
             Text(
                 "上次启动没跑完（可能是被杀、卡死或启动期出错），本次已跳过自动拉起与系统弹窗。",
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                color = AppTheme.colors.onBackground.copy(alpha = 0.7f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Text(
                 "版本 v" + com.focusguard.app.BuildConfig.VERSION_NAME,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
             Button(onClick = onCopyDiag, shape = RoundedCornerShape(12.dp)) {
                 Text("复制诊断信息（发给我）")

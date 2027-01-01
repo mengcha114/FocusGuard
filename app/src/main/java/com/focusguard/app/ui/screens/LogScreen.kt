@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,26 +72,26 @@ fun LogScreen() {
                     text = "检测日志 · v" + com.focusguard.app.BuildConfig.VERSION_NAME,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Text(
                     text = "共 ${logs.size} 条 · 点击条目展开完整信息",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { refreshTick++ }) {
                     Text(
                         "刷新",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AppTheme.colors.primary,
                         fontSize = 13.sp
                     )
                 }
                 TextButton(onClick = { showDiagnostics = !showDiagnostics }) {
                     Text(
                         if (showDiagnostics) "隐藏诊断" else "AI 诊断",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AppTheme.colors.primary,
                         fontSize = 13.sp
                     )
                 }
@@ -101,7 +101,7 @@ fun LogScreen() {
                         logs = emptyList()
                     }
                 ) {
-                    Text("清空", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    Text("清空", color = AppTheme.colors.error, fontSize = 13.sp)
                 }
             }
         }
@@ -125,7 +125,7 @@ fun LogScreen() {
             Text(
                 text = "耗时 / 取图 / AI 分段用时",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
             )
         }
 
@@ -148,14 +148,14 @@ fun LogScreen() {
                     .heightIn(max = 300.dp)
                     .glassSurface(
                         shape = RoundedCornerShape(12.dp),
-                        tint = MaterialTheme.colorScheme.surfaceVariant,
+                        tint = AppTheme.colors.surfaceVariant,
                         surfaceAlpha = 0.30f
                     ),
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = if (com.focusguard.app.ui.theme.isGlassActive()) null else BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                    AppTheme.colors.outline.copy(alpha = 0.6f)
                 ),
                 colors = CardDefaults.cardColors(
                     containerColor = if (com.focusguard.app.ui.theme.isGlassActive()) Color.Transparent
@@ -172,7 +172,7 @@ fun LogScreen() {
                             "AI 调用诊断（最近 40 次）",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AppTheme.colors.primary
                         )
                         IconButton(
                             onClick = {
@@ -186,7 +186,7 @@ fun LogScreen() {
                             Icon(
                                 Icons.Default.ContentCopy,
                                 contentDescription = "复制",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = AppTheme.colors.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -202,7 +202,7 @@ fun LogScreen() {
                             text = diagText,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.75f),
                             lineHeight = 15.sp
                         )
                     }
@@ -220,8 +220,8 @@ fun LogScreen() {
                     .fillMaxWidth()
                     .heightIn(max = 260.dp),
                 shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)), colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f)), colors = CardDefaults.cardColors(
+                    containerColor = AppTheme.colors.error.copy(alpha = 0.12f)
                 )
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -237,7 +237,7 @@ fun LogScreen() {
                                 if (crashExpanded) Icons.Default.ExpandLess
                                 else Icons.Default.ExpandMore,
                                 contentDescription = if (crashExpanded) "收起" else "展开",
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = AppTheme.colors.error,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
@@ -247,7 +247,7 @@ fun LogScreen() {
                                 } 次闪退）",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.error
+                                color = AppTheme.colors.error
                             )
                         }
                         IconButton(
@@ -257,7 +257,7 @@ fun LogScreen() {
                             Icon(
                                 Icons.Default.ContentCopy,
                                 contentDescription = "复制",
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = AppTheme.colors.error,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -271,7 +271,7 @@ fun LogScreen() {
                                 ?.take(60)
                                 .orEmpty() + " ……（点击标题展开）",
                             fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.6f)
                         )
                     }
                     AnimatedVisibility(visible = crashExpanded) {
@@ -281,7 +281,7 @@ fun LogScreen() {
                                 text = crashLog.take(20_000),
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                                color = AppTheme.colors.onBackground.copy(alpha = 0.8f),
                                 lineHeight = 15.sp,
                                 modifier = Modifier.verticalScroll(rememberScrollState())
                             )
@@ -307,12 +307,12 @@ fun LogScreen() {
                         imageVector = Icons.Default.Inbox,
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                        tint = AppTheme.colors.onBackground.copy(alpha = 0.3f)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "暂无检测记录",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                         fontSize = 16.sp
                     )
                 }
@@ -340,9 +340,9 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
     var expanded by remember { mutableStateOf(false) }
 
     val color = when (log.classification) {
-        "STUDY_WORK" -> MaterialTheme.colorScheme.tertiary
-        "ENTERTAINMENT" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        "STUDY_WORK" -> AppTheme.colors.tertiary
+        "ENTERTAINMENT" -> AppTheme.colors.error
+        else -> AppTheme.colors.onSurfaceVariant
     }
     val label = when (log.classification) {
         "STUDY_WORK" -> "学习/工作"
@@ -357,11 +357,11 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
         else -> "无"
     }
     val actionColor = when (log.action) {
-        "LOCK" -> MaterialTheme.colorScheme.error
-        "EXIT" -> MaterialTheme.colorScheme.tertiary
-        "WARN" -> MaterialTheme.colorScheme.primary
-        "APP_BLOCK" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        "LOCK" -> AppTheme.colors.error
+        "EXIT" -> AppTheme.colors.tertiary
+        "WARN" -> AppTheme.colors.primary
+        "APP_BLOCK" -> AppTheme.colors.error
+        else -> AppTheme.colors.onSurfaceVariant
     }
     val sourceLabel = when (log.source) {
         "WHITELIST" -> "白名单"
@@ -383,14 +383,14 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
             .clickable { expanded = !expanded }
             .glassSurface(
                 shape = RoundedCornerShape(12.dp),
-                tint = MaterialTheme.colorScheme.surfaceVariant,
+                tint = AppTheme.colors.surfaceVariant,
                 surfaceAlpha = 0.30f
             ),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = if (com.focusguard.app.ui.theme.isGlassActive()) null else BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            AppTheme.colors.outline.copy(alpha = 0.6f)
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (com.focusguard.app.ui.theme.isGlassActive()) Color.Transparent
@@ -412,13 +412,13 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
                     Text(
                         text = log.getTimeFormatted(),
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.55f)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = log.getDateFormatted(),
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.3f)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,7 +439,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
                         imageVector = if (expanded) Icons.Default.ExpandLess
                         else Icons.Default.ExpandMore,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                        tint = AppTheme.colors.onBackground.copy(alpha = 0.35f),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -451,7 +451,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
             Text(
                 text = log.reason.ifBlank { "（无说明）" },
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = AppTheme.colors.onBackground,
                 lineHeight = 19.sp,
                 maxLines = if (expanded) Int.MAX_VALUE else 3
             )
@@ -464,7 +464,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
             ) {
                 Column {
                     Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                    HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                     Spacer(Modifier.height(10.dp))
 
                     // 崩溃堆栈很长，列表里看全了也没法选中复制，给一个复制按钮
@@ -539,7 +539,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
                     Text(
                         text = "执法：",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                     )
                     Text(
                         text = actionLabel,
@@ -551,7 +551,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
                     Text(
                         text = "来源：$sourceLabel",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                     )
                 }
             }
@@ -560,7 +560,7 @@ private fun LogEntryItem(log: DetectionLog, context: Context) {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onBackground) {
+private fun DetailRow(label: String, value: String, valueColor: Color = AppTheme.colors.onBackground) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -570,7 +570,7 @@ private fun DetailRow(label: String, value: String, valueColor: Color = Material
         Text(
             text = label,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
         )
         Text(
             text = value,

@@ -22,7 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +51,14 @@ import java.text.SimpleDateFormat
 import java.time.*
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 
 /**
  * 分享/通知跳转过来的「待导入文本」桥。
@@ -83,7 +91,7 @@ fun MemoScreen(
     val memoStore = remember { MemoStore(context) }
     val memoPrefs = remember { MemoPrefs(context) }
     val settings = remember { Settings(context) }
-    val palette = remember(settings.themeMode) {
+    val palette = remember(settings.themeMode, AppUiState.kit) {
         FocusColors.paletteFor(settings.themeMode, context)
     }
 

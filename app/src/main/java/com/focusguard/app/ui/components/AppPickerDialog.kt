@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,13 +71,13 @@ fun AppPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = AppTheme.colors.surface,
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.onBackground)
 
                 Spacer(Modifier.height(12.dp))
 
@@ -99,13 +99,13 @@ fun AppPickerDialog(
                     Text(
                         "共 ${filtered.size} 个应用",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "显示系统应用",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.6f)
                         )
                         Spacer(Modifier.width(4.dp))
                         Switch(
@@ -116,7 +116,7 @@ fun AppPickerDialog(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
                 if (loading) {
                     Box(
@@ -124,11 +124,11 @@ fun AppPickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            CircularProgressIndicator(color = AppTheme.colors.primary)
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 "正在读取应用列表…",
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                                 fontSize = 13.sp
                             )
                         }
@@ -147,7 +147,7 @@ fun AppPickerDialog(
 
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("关闭", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+                    Text("关闭", color = AppTheme.colors.onBackground.copy(alpha = 0.6f))
                 }
             }
         }
@@ -178,7 +178,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
             Icon(
                 Icons.Default.Android,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                tint = AppTheme.colors.onBackground.copy(alpha = 0.4f),
                 modifier = Modifier.size(38.dp)
             )
         }
@@ -190,13 +190,13 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
                 text = app.label,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = AppTheme.colors.onBackground,
                 maxLines = 1
             )
             Text(
                 text = app.packageName,
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                color = AppTheme.colors.onBackground.copy(alpha = 0.35f),
                 maxLines = 1
             )
         }
@@ -205,7 +205,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
             Icon(
                 Icons.Default.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = AppTheme.colors.tertiary,
                 modifier = Modifier.size(20.dp)
             )
         }

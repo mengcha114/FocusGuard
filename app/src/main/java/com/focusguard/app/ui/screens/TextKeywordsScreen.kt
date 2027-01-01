@@ -9,7 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +53,7 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = AppTheme.colors.onBackground
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -61,12 +61,12 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                     text = "屏幕文字特征词",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Text(
                     text = "「屏幕文字预过滤」命中这些词时直接判定",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                 )
             }
         }
@@ -84,14 +84,14 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                     .fillMaxWidth()
                     .glassSurface(
                         shape = RoundedCornerShape(12.dp),
-                        tint = MaterialTheme.colorScheme.surfaceVariant,
+                        tint = AppTheme.colors.surfaceVariant,
                         surfaceAlpha = 0.30f
                     ),
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = if (com.focusguard.app.ui.theme.isGlassActive()) null else BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                    AppTheme.colors.outline.copy(alpha = 0.6f)
                 ),
                 colors = CardDefaults.cardColors(
                     containerColor = if (com.focusguard.app.ui.theme.isGlassActive()) Color.Transparent
@@ -103,7 +103,7 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                         text = "学习/工作特征词",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = AppTheme.colors.onBackground
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -124,14 +124,14 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                     .fillMaxWidth()
                     .glassSurface(
                         shape = RoundedCornerShape(12.dp),
-                        tint = MaterialTheme.colorScheme.surfaceVariant,
+                        tint = AppTheme.colors.surfaceVariant,
                         surfaceAlpha = 0.30f
                     ),
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = if (com.focusguard.app.ui.theme.isGlassActive()) null else BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                    AppTheme.colors.outline.copy(alpha = 0.6f)
                 ),
                 colors = CardDefaults.cardColors(
                     containerColor = if (com.focusguard.app.ui.theme.isGlassActive()) Color.Transparent
@@ -143,7 +143,7 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                         text = "娱乐特征词",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = AppTheme.colors.onBackground
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -164,7 +164,7 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                     "「刷」这类泛词可能误伤（如「刷新」），可按需删改。",
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
             )
         }
 
@@ -201,7 +201,7 @@ fun TextKeywordsScreen(onBack: () -> Unit) {
                     .weight(1f)
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.primaryContainer)
             ) {
                 Text("保存", fontSize = 15.sp)
             }

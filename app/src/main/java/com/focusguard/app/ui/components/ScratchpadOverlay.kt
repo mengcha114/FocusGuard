@@ -1,5 +1,7 @@
 package com.focusguard.app.ui.components
 
+import com.focusguard.app.ui.kit.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,11 +19,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.focusguard.app.ui.kit.Icon
+import com.focusguard.app.ui.kit.IconButton
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.Surface
+import com.focusguard.app.ui.kit.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -277,7 +279,7 @@ fun clearScratchpad(state: ScratchpadState) {
 /**
  * 答题草稿纸浮层（与 FocusGuard 主题令牌完全统一）。
  *
- * - 配色全部来自传入的 [palette]（锁机/封锁页）或 `MaterialTheme.colorScheme`（设置类弹窗），
+ * - 配色全部来自传入的 [palette]（锁机/封锁页）或 `AppTheme.colors`（设置类弹窗），
  *   不再有任何硬编码野生色，与主界面纸张、锁机页、莫奈动态色保持一致；
  * - 单行顶栏（收起 / 页码胶囊 / 看题 / 纸面）+ 单层紧凑悬浮工具坞（工具 · 颜色 · 笔宽 · 撤销/重做/清空），
  *   大画布、无冗余说明文字，风格与 `inkCard` / `liquidPanel` 同源；
@@ -299,7 +301,7 @@ fun ScratchpadOverlay(
         exit = fadeOut(),
         modifier = modifier.fillMaxSize()
     ) {
-        val scheme = MaterialTheme.colorScheme
+        val scheme = AppTheme.colors
         val uiBg = palette?.bg ?: scheme.background
         val uiCard = palette?.card ?: scheme.surfaceVariant
         val uiLine = palette?.line ?: scheme.outline

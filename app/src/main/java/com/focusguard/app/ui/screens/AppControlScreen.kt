@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +38,11 @@ import com.focusguard.app.data.AppBlockStore
 import com.focusguard.app.usage.AppUsageRule
 import com.focusguard.app.usage.UsageRuleStore
 import kotlinx.coroutines.launch
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ExperimentalMaterial3Api
 
 /**
  * 应用管控页。
@@ -95,11 +100,11 @@ fun AppControlScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("应用管控", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("应用管控", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.onBackground)
         Text(
             "点击应用即可设置类型与使用时长，纯游戏自动拦截，视频/社交由 AI 动态识别",
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+            color = AppTheme.colors.onBackground.copy(alpha = 0.7f)
         )
 
         // ── 搜索 ──────────────────────────────────────
@@ -116,8 +121,8 @@ fun AppControlScreen() {
         // ── 分类 Tab ──────────────────────────────────
         TabRow(
             selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onBackground
+            containerColor = AppTheme.colors.surfaceVariant,
+            contentColor = AppTheme.colors.onBackground
         ) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }) {
                 Text("全部 (${apps.size})", modifier = Modifier.padding(12.dp))
@@ -140,9 +145,9 @@ fun AppControlScreen() {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    CircularProgressIndicator(color = AppTheme.colors.primary)
                     Spacer(Modifier.height(10.dp))
-                    Text("正在读取应用列表…", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f), fontSize = 13.sp)
+                    Text("正在读取应用列表…", color = AppTheme.colors.onBackground.copy(alpha = 0.5f), fontSize = 13.sp)
                 }
             }
         } else {
@@ -159,7 +164,7 @@ fun AppControlScreen() {
                 ) { Text("批量设置应用（可多选）", fontSize = 14.sp) }
             } else {
                 Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    color = AppTheme.colors.primary.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -168,7 +173,7 @@ fun AppControlScreen() {
                             Text(
                                 "已选 ${selected.size} / ${filteredApps.size}",
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = AppTheme.colors.primary
                             )
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = {
@@ -200,7 +205,7 @@ fun AppControlScreen() {
                 }
             }
             batchMsg?.let {
-                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                Text(it, fontSize = 12.sp, color = AppTheme.colors.tertiary)
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -399,7 +404,7 @@ private fun BatchEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = AppTheme.colors.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
@@ -412,23 +417,23 @@ private fun BatchEditSheet(
                     Text(
                         "批量设置 · 已选 $count 个应用",
                         fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = AppTheme.colors.onBackground
                     )
                     Text(
                         "只填你想改的项；没填的保持原样。保存前需要答一道题",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                        fontSize = 12.sp, color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
                     )
                 }
                 TextButton(onClick = { onApply(null, null, null, true) }) {
                     Text(
                         "清除管控",
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.error
+                        color = AppTheme.colors.error
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
             // ── 中部：可滚动 ─────────────────────────
             Column(
@@ -471,7 +476,7 @@ private fun BatchEditSheet(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                 SheetLabel("使用时长限制（可选）")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -501,15 +506,15 @@ private fun BatchEditSheet(
                 Text(
                     "留空 = 不修改；最多使用时间需 ≥ 允许使用时间",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                 )
                 errorMsg?.let {
-                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    Text(it, fontSize = 12.sp, color = AppTheme.colors.error)
                 }
             }
 
             // ── 固定底部操作栏 ───────────────────────
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -542,13 +547,13 @@ private fun AppControlRow(
     onClick: () -> Unit
 ) {
     val (statusLabel, statusColor) = when (app.category) {
-        AppCategory.GAME -> "游戏" to MaterialTheme.colorScheme.error
-        AppCategory.STUDY -> "学习" to MaterialTheme.colorScheme.tertiary
-        AppCategory.SYSTEM -> "系统" to MaterialTheme.colorScheme.onSurfaceVariant
-        AppCategory.VIDEO -> "视频" to MaterialTheme.colorScheme.tertiary
-        AppCategory.SHORT_VIDEO -> "短视频" to MaterialTheme.colorScheme.tertiary
-        AppCategory.SOCIAL -> "社交" to MaterialTheme.colorScheme.tertiary
-        AppCategory.UNKNOWN -> "未知" to MaterialTheme.colorScheme.onSurfaceVariant
+        AppCategory.GAME -> "游戏" to AppTheme.colors.error
+        AppCategory.STUDY -> "学习" to AppTheme.colors.tertiary
+        AppCategory.SYSTEM -> "系统" to AppTheme.colors.onSurfaceVariant
+        AppCategory.VIDEO -> "视频" to AppTheme.colors.tertiary
+        AppCategory.SHORT_VIDEO -> "短视频" to AppTheme.colors.tertiary
+        AppCategory.SOCIAL -> "社交" to AppTheme.colors.tertiary
+        AppCategory.UNKNOWN -> "未知" to AppTheme.colors.onSurfaceVariant
     }
 
     val iconBitmap: ImageBitmap? = remember(app.packageName) {
@@ -564,11 +569,11 @@ private fun AppControlRow(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(
             if (highlight) 2.dp else 1.dp,
-            if (highlight) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+            if (highlight) AppTheme.colors.primary
+            else AppTheme.colors.outline.copy(alpha = 0.6f)
         ),
         colors = CardDefaults.cardColors(
-            containerColor = if (highlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            containerColor = if (highlight) AppTheme.colors.primary.copy(alpha = 0.14f)
             else com.focusguard.app.ui.theme.cardContainer()
         )
     ) {
@@ -597,7 +602,7 @@ private fun AppControlRow(
                     Text(
                         app.label.take(1),
                         fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
                     )
                 }
             }
@@ -609,25 +614,25 @@ private fun AppControlRow(
                     text = app.label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = AppTheme.colors.onBackground,
                     maxLines = 1
                 )
                 Text(
                     text = app.packageName,
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f),
                     maxLines = 1
                 )
             }
 
             if (highlight) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AppTheme.colors.primary,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = "已选",
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = AppTheme.colors.onPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -637,12 +642,12 @@ private fun AppControlRow(
             }
             if (hasRule) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                    color = AppTheme.colors.primary.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = "限时",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AppTheme.colors.primary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -777,7 +782,7 @@ private fun AppEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = AppTheme.colors.surface,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
@@ -787,16 +792,16 @@ private fun AppEditSheet(
                     text = app.label,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 Text(
                     text = app.packageName,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.45f)
                 )
             }
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
             // ── 中部：可滚动 ─────────────────────────
             Column(
@@ -839,7 +844,7 @@ private fun AppEditSheet(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                 SheetLabel("保护")
                 SettingSwitchRow(
                     title = "标为敏感应用",
@@ -898,19 +903,19 @@ private fun AppEditSheet(
                 Text(
                     text = "留空 不限；最多使用时间需 ≥ 允许使用时间",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                 )
                 errorMsg?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text(it, color = AppTheme.colors.error, fontSize = 12.sp)
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                 SheetLabel("豁免（可选）")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        .background(AppTheme.colors.surfaceVariant.copy(alpha = 0.35f))
                         .padding(horizontal = 14.dp, vertical = 2.dp)
                 ) {
                     SettingSwitchRow(
@@ -919,7 +924,7 @@ private fun AppEditSheet(
                         checked = overlayExempt,
                         onCheckedChange = { overlayExempt = it }
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                    HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
                     SettingSwitchRow(
                         title = "冻结豁免",
                         subtitle = "锁机与 AI 执法都不会冻结它",
@@ -930,7 +935,7 @@ private fun AppEditSheet(
             }
 
             // ── 固定底部操作栏 ───────────────────────
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -949,9 +954,9 @@ private fun AppEditSheet(
                     shape = RoundedCornerShape(12.dp),
                     enabled = isDirty,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                        containerColor = if (isDirty) AppTheme.colors.primary else AppTheme.colors.surfaceVariant,
+                        disabledContainerColor = AppTheme.colors.surfaceVariant,
+                        disabledContentColor = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                     )
                 ) { Text("保存") }
             }
@@ -983,7 +988,7 @@ private fun SheetLabel(text: String) {
         text = text,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+        color = AppTheme.colors.onBackground.copy(alpha = 0.7f)
     )
 }
 
@@ -996,9 +1001,9 @@ private fun CategoryChip(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(10.dp)
-    val bg = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
-    val line = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val bg = if (selected) AppTheme.colors.primary else Color.Transparent
+    val fg = if (selected) AppTheme.colors.onPrimary else AppTheme.colors.onBackground
+    val line = if (selected) AppTheme.colors.primary else AppTheme.colors.outline.copy(alpha = 0.45f)
     Box(
         modifier = modifier
             .height(38.dp)
@@ -1032,11 +1037,11 @@ private fun SettingSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text(title, fontSize = 14.sp, color = AppTheme.colors.onBackground)
             Text(
                 subtitle,
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                color = AppTheme.colors.onBackground.copy(alpha = 0.5f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

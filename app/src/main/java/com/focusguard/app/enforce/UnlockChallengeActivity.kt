@@ -219,6 +219,7 @@ class UnlockChallengeActivity : ComponentActivity() {
                 this
             ).bg
         setContent {
+            com.focusguard.app.ui.kit.AppThemeRoot {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -229,6 +230,7 @@ class UnlockChallengeActivity : ComponentActivity() {
                     onUnlocked = { handleSuccess() }
                 )
             }
+                    }
         }
     }
 

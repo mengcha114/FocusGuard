@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +34,9 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.ExperimentalMaterial3Api
 
 /** 对话消息（本地展示用）。 */
 private data class ChatMsg(
@@ -157,13 +160,13 @@ fun AiChatScreen() {
                     text = if (tab == 0) "AI 对话" else "检测日志",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = AppTheme.colors.onBackground
                 )
                 if (tab == 0) {
                     Text(
                         text = "与 AI 聊天 · 检测提醒也会出现在这里",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
                     )
                 }
             }
@@ -172,7 +175,7 @@ fun AiChatScreen() {
                     chatHistory.clear()
                     messages = emptyList()
                 }) {
-                    Text("清空", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text("清空", color = AppTheme.colors.error, fontSize = 12.sp)
                 }
             }
             // Tab 切换：固定宽度，避免标题挤占空间后中文标签被压成竖排
@@ -180,7 +183,7 @@ fun AiChatScreen() {
                 selectedTabIndex = tab,
                 modifier = Modifier.width(150.dp),
                 containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary
+                contentColor = AppTheme.colors.primary
             ) {
                 Tab(
                     selected = tab == 0,
@@ -243,7 +246,7 @@ fun AiChatScreen() {
                             Text(
                                 text = "还没有消息\n检测到娱乐时 AI 的提醒会自动出现在这里",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                                color = AppTheme.colors.onBackground.copy(alpha = 0.35f),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 lineHeight = 20.sp
                             )
@@ -279,14 +282,14 @@ fun AiChatScreen() {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("问 AI 点什么…", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    placeholder = { Text("问 AI 点什么…", color = AppTheme.colors.onSurfaceVariant) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                        focusedContainerColor = AppTheme.colors.surface,
+                        unfocusedContainerColor = AppTheme.colors.surface,
+                        focusedBorderColor = AppTheme.colors.primary,
+                        unfocusedBorderColor = AppTheme.colors.outline.copy(alpha = 0.5f)
                     ),
                     maxLines = 3,
                     enabled = !sending
@@ -638,7 +641,7 @@ fun AiChatScreen() {
                     },
                     modifier = Modifier.size(60.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.primary),
                     enabled = !sending
                 ) {
                     Icon(
@@ -700,7 +703,7 @@ fun AiChatScreen() {
 @Composable
 private fun ChatBubble(msg: ChatMsg, onCopy: () -> Unit) {
     val isUser = msg.role == "user"
-    val scheme = MaterialTheme.colorScheme
+    val scheme = AppTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
@@ -821,14 +824,14 @@ private fun ChatBubble(msg: ChatMsg, onCopy: () -> Unit) {
                 Text(
                     text = msg.time,
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.3f)
                 )
                 if (msg.fromLog) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "检测提醒",
                         fontSize = 9.sp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                        color = AppTheme.colors.primary.copy(alpha = 0.6f)
                     )
                 }
                 if (!isUser && msg.text != "…") {
@@ -840,7 +843,7 @@ private fun ChatBubble(msg: ChatMsg, onCopy: () -> Unit) {
                         Icon(
                             Icons.Default.ContentCopy,
                             contentDescription = "复制",
-                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                            tint = AppTheme.colors.onBackground.copy(alpha = 0.35f),
                             modifier = Modifier.size(12.dp)
                         )
                     }

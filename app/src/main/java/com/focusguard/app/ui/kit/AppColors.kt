@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.focusguard.app.ui.theme.FocusColors
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import ui.feice.mochi.theme.MochiColorScheme
 
@@ -148,3 +149,20 @@ internal fun AppColors.toMaterialScheme(): ColorScheme {
         surfaceContainerHighest = args[28]
     )
 }
+
+/** 把所选组件库的语义色映射成旧页面使用的 FocusColors 调色板（背景/表面/文字/强调色）。 */
+internal fun AppColors.toFocusPalette(): FocusColors.Palette = FocusColors.Palette(
+    bg = background,
+    surface = surface,
+    card = surfaceContainer,
+    line = outlineVariant,
+    accent = primary,
+    accentDeep = primary,
+    text = onBackground,
+    haze = onSurfaceVariant,
+    faint = onSurfaceVariant.copy(alpha = 0.6f),
+    error = error,
+    success = tertiary,
+    isLight = isLight,
+    glow = tertiary,
+)

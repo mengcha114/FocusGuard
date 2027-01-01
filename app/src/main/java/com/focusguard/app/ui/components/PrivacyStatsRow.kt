@@ -1,11 +1,13 @@
 package com.focusguard.app.ui.components
 
+import com.focusguard.app.ui.kit.*
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.Text
+import com.focusguard.app.ui.kit.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,7 +32,7 @@ fun PrivacyStatsRow() {
             Text(
                 "今日已上传 ${snap.uploads} 次 · 隐私跳过 ${snap.skips} 次",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = AppTheme.colors.onSurfaceVariant
             )
             val marked = remember(tick) { com.focusguard.app.privacy.SensitiveLearning.packages(context) }
             if (marked.isNotEmpty()) {
@@ -38,7 +40,7 @@ fun PrivacyStatsRow() {
                     Text(
                         "AI 标记的敏感应用 ${marked.size} 个：${marked.joinToString("、").take(60)}",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = AppTheme.colors.onSurfaceVariant,
                         modifier = androidx.compose.ui.Modifier.weight(1f)
                     )
                     TextButton(onClick = {
@@ -51,7 +53,7 @@ fun PrivacyStatsRow() {
                 Text(
                     "最近跳过：${snap.lastSkip}",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = AppTheme.colors.onSurfaceVariant
                 )
             }
         }

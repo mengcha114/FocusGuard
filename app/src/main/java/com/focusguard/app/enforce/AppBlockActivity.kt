@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,6 +145,7 @@ class AppBlockActivity : ComponentActivity() {
         val blockUntil = intent.getLongExtra(EXTRA_BLOCK_UNTIL, 0L)
 
         setContent {
+            com.focusguard.app.ui.kit.AppThemeRoot {
             // 与悬浮窗共用同一套界面（含内嵌答题）：两条路径外观与规则完全一致
             AppBlockContent(
                 appLabel = label,
@@ -159,6 +160,7 @@ class AppBlockActivity : ComponentActivity() {
                 },
                 onGoHome = { goHome() }
             )
+                    }
         }
     }
 

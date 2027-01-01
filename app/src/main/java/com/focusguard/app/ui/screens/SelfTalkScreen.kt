@@ -4,7 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +42,7 @@ fun SelfTalkScreen(onBack: () -> Unit) {
                 "自勉句",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                color = AppTheme.colors.onBackground
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("返回", fontSize = 13.sp) }
@@ -50,7 +50,7 @@ fun SelfTalkScreen(onBack: () -> Unit) {
         Text(
             "答题前会随机显示一句；每句的确认按钮会等它自己的秒数才可点。",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = AppTheme.colors.onSurfaceVariant
         )
 
         items.forEachIndexed { i, item ->
@@ -70,7 +70,7 @@ fun SelfTalkScreen(onBack: () -> Unit) {
                     Text(
                         "确认前等待 ${item.waitSeconds} 秒",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
             }

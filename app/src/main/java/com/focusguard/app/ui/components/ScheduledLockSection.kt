@@ -1,5 +1,7 @@
 package com.focusguard.app.ui.components
 
+import com.focusguard.app.ui.kit.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,17 +21,17 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.focusguard.app.ui.kit.AlertDialog
+import com.focusguard.app.ui.kit.Button
+import com.focusguard.app.ui.kit.Card
+import com.focusguard.app.ui.kit.CardDefaults
+import com.focusguard.app.ui.kit.HorizontalDivider
+import com.focusguard.app.ui.kit.AppTheme
+import com.focusguard.app.ui.kit.OutlinedTextField
+import com.focusguard.app.ui.kit.Surface
+import com.focusguard.app.ui.kit.Switch
+import com.focusguard.app.ui.kit.Text
+import com.focusguard.app.ui.kit.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,12 +109,12 @@ fun ScheduledLockSection(locked: Boolean) {
             Text(
                 "点下面「新增计划」开始设置",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = AppTheme.colors.onSurfaceVariant
             )
         }
         rules.forEachIndexed { index, rule ->
             if (index > 0) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -121,14 +123,14 @@ fun ScheduledLockSection(locked: Boolean) {
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Serif,
-                        color = if (rule.enabled) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (rule.enabled) AppTheme.colors.onSurface
+                        else AppTheme.colors.onSurfaceVariant
                     )
                     Text(
                         dayText(rule.days).uppercase(),
                         fontSize = 10.sp,
                         letterSpacing = 2.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.width(16.dp))
@@ -136,27 +138,27 @@ fun ScheduledLockSection(locked: Boolean) {
                     Text(
                         "锁 ${lengthText(rule.minutes)} · 强度 ${rule.strength}",
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = AppTheme.colors.onSurface
                     )
                     Text(
                         "下次：" + ScheduledLock.nextTriggerText(System.currentTimeMillis(), rule),
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = AppTheme.colors.onSurfaceVariant
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { editing = rule }, enabled = !locked) {
-                        androidx.compose.material3.Icon(
+                        com.focusguard.app.ui.kit.Icon(
                             Icons.Default.Edit, contentDescription = "修改",
-                            modifier = Modifier.width(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            modifier = Modifier.width(18.dp), tint = AppTheme.colors.onSurfaceVariant
                         )
                     }
                     TextButton(onClick = { loosen { persist(rules.filterNot { it.id == rule.id }) } }) {
-                        androidx.compose.material3.Icon(
+                        com.focusguard.app.ui.kit.Icon(
                             Icons.Default.Delete, contentDescription = "删除",
                             modifier = Modifier.width(18.dp),
-                            tint = if (locked) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.error
+                            tint = if (locked) AppTheme.colors.onSurfaceVariant
+                            else AppTheme.colors.error
                         )
                     }
                     Switch(
@@ -174,7 +176,7 @@ fun ScheduledLockSection(locked: Boolean) {
         }
 
         hint?.let {
-            Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            Text(it, fontSize = 12.sp, color = AppTheme.colors.error)
         }
 
         Button(
@@ -183,7 +185,7 @@ fun ScheduledLockSection(locked: Boolean) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         ) {
-            androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null)
+            com.focusguard.app.ui.kit.Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(if (locked) "锁机期间不能修改计划" else "新增计划", fontSize = 14.sp)
         }
@@ -192,7 +194,7 @@ fun ScheduledLockSection(locked: Boolean) {
             "到点会自动锁机；锁机时答对题可以提前解锁。关闭或删除计划需要答题，锁机期间不能修改。",
             fontSize = 11.sp,
             lineHeight = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = AppTheme.colors.onSurfaceVariant
         )
     }
 
@@ -333,7 +335,7 @@ private fun ScheduledLockEditDialog(
                         enabled = !locked
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
                 Text("几点开始", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +355,7 @@ private fun ScheduledLockEditDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
                 Text("锁多久", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 FxOptionRow(
@@ -370,7 +372,7 @@ private fun ScheduledLockEditDialog(
                     onSelect = { minutes = it; error = null },
                     enabled = !locked
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                HorizontalDivider(color = AppTheme.colors.onBackground.copy(alpha = 0.08f))
 
                 Text("解锁强度（越大越难解）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 FxOptionRow(
@@ -384,13 +386,13 @@ private fun ScheduledLockEditDialog(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    color = AppTheme.colors.primary.copy(alpha = 0.12f)
                 ) {
                     Text(preview, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AppTheme.colors.primary,
                         modifier = Modifier.padding(10.dp))
                 }
-                error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it, fontSize = 12.sp, color = AppTheme.colors.error) }
             }
         },
         confirmButton = {

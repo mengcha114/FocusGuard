@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.*
+import com.focusguard.app.ui.kit.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +45,7 @@ fun AppBlockContent(
     onGoHome: () -> Unit
 ) {
     val context = LocalContext.current
-    val palette = remember(context) {
+    val palette = remember(context, AppUiState.kit) {
         com.focusguard.app.ui.theme.FocusColors.paletteForLockScreen(
             com.focusguard.app.data.Settings(context).themeMode, context
         )
