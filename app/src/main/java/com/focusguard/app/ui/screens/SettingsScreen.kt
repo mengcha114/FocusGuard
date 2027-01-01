@@ -1337,6 +1337,16 @@ fun SettingsScreen(
                     "https://github.com/Kyant0/AndroidLiquidGlass"
                 ),
                 Triple(
+                    "Mochi Compose 0.8.8（mochi-compose / mochi-m3 / mochi-ios / mochi-nothing）",
+                    "Apache-2.0",
+                    "https://github.com/feice11/mochi-compose"
+                ),
+                Triple(
+                    "Miuix 0.8.8",
+                    "Apache-2.0",
+                    "https://github.com/compose-miuix-ui/miuix"
+                ),
+                Triple(
                     "Jetpack Compose / Material3",
                     "Apache-2.0",
                     "https://developer.android.com/jetpack/compose"

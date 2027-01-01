@@ -21,8 +21,8 @@ android {
             "ALLOW_SCREEN_CAPTURE",
             (providers.gradleProperty("allowScreenCapture").orNull ?: "false")
         )
-        versionCode = 313
-        versionName = "3.17.0"
+        versionCode = 314
+        versionName = "3.18.0"
     }
 
     // 固定签名：CI 从 GitHub Secrets 恢复同一 PKCS12，密钥不进入公开仓库；
@@ -104,8 +104,8 @@ kotlin {
 }
 
 dependencies {
-    // Compose BOM（Kotlin 2.x / Compose 1.12，与液态玻璃库对齐）
-    val composeBom = platform("androidx.compose:compose-bom:2025.11.01")
+    // Compose BOM（与 Mochi 0.8.8 / Miuix 0.8.8 对齐：Compose 1.10.3）
+    val composeBom = platform("androidx.compose:compose-bom:2026.02.00")
     implementation(composeBom)
     
     // Compose
@@ -142,8 +142,17 @@ dependencies {
     implementation("com.github.jeziellago:compose-markdown:0.7.3")
 
     // 液态玻璃：真·背景折射（io.github.kyant0:backdrop）
-    // 要求 Kotlin 2.4+ / Compose Multiplatform 1.12，对应 AndroidX Compose 1.12
+    // Mochi 会将其解析到 1.0.6；版本由依赖决议决定，此处保留显式声明
     implementation("io.github.kyant0:backdrop:1.0.1")
+
+    // ── 可切换界面组件库 ──────────────────────────────────────
+    // Mochi 0.8.8：Android 优先的 Jetpack Compose 组件库（Mochi / Material 3 / iOS / Nothing 外观 + 液态玻璃）
+    implementation("io.github.feice11:mochi-compose:0.8.8")
+    implementation("io.github.feice11:mochi-m3:0.8.8")
+    implementation("io.github.feice11:mochi-ios:0.8.8")
+    implementation("io.github.feice11:mochi-nothing:0.8.8")
+    // Miuix 0.8.8：Compose Multiplatform 组件库（与 compileSdk 36 / Kotlin 2.3 / Compose 1.10.3 兼容）
+    implementation("top.yukonga.miuix.kmp:miuix:0.8.8")
 
     // ── Shizuku / Dhizuku 高级权限增强（可选，无授权时自动降级） ──
     // Shizuku：免 Root 以 shell 身份执行命令（自动授权使用情况/电池优化白名单）
