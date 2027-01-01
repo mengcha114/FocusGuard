@@ -266,7 +266,7 @@ fun AiChatScreen() {
         if (tab == 1) {
             // ── 检测日志（保留原有完整功能） ──────────────
             Box(modifier = Modifier.weight(1f)) {
-                LogScreen()
+                LogScreen(embedded = true)
             }
         } else {
             // ── AI 对话 ─────────────────────────────────

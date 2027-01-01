@@ -45,6 +45,15 @@ private fun MistakeCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        Card(modifier = modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                content = content
+            )
+        }
+        return
+    }
     val shape = com.focusguard.app.ui.theme.appCardShape()
     val base = if (isGlassActive()) {
         Modifier.clip(shape).glassSurface(shape = shape, tint = AppTheme.colors.surfaceVariant, surfaceAlpha = 0.26f)

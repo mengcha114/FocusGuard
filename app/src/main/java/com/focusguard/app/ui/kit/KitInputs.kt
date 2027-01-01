@@ -4,8 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -277,6 +281,8 @@ fun OutlinedTextField(
     /** 库模式显示用的纯文本标签/占位（Material3 模式仍用上面的可组合 label/placeholder）。 */
     labelText: String? = null,
     placeholderText: String? = null,
+    /** Mochi 文本框没有内置标签：true 时把标签放在输入框上方，false 时沿用 supportingText 下方。 */
+    labelAbove: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     prefix: @Composable (() -> Unit)? = null,
@@ -297,16 +303,31 @@ fun OutlinedTextField(
         AppUiKit.MOCHI -> {
             val label = labelText
             val ph = placeholderText
-            MochiTextField(
-                value = value, onValueChange = onValueChange, modifier = modifier,
-                placeholder = if (label == null) (ph ?: "") else (ph ?: ""),
-                enabled = enabled, singleLine = singleLine, maxLines = maxLines,
-                keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-                shape = shape ?: ui.feice.mochi.basic.MochiTextFieldDefaults.Shape,
-                textStyle = textStyle ?: MochiTheme.textStyles.body,
-                leading = leadingIcon, trailing = trailingIcon,
-                supportingText = label
-            )
+            val field: @Composable () -> Unit = {
+                MochiTextField(
+                    value = value, onValueChange = onValueChange, modifier = modifier,
+                    placeholder = ph ?: "",
+                    enabled = enabled, singleLine = singleLine, maxLines = maxLines,
+                    keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+                    shape = shape ?: ui.feice.mochi.basic.MochiTextFieldDefaults.Shape,
+                    textStyle = textStyle ?: MochiTheme.textStyles.body,
+                    leading = leadingIcon, trailing = trailingIcon,
+                    supportingText = if (labelAbove) null else label
+                )
+            }
+            if (labelAbove && (label != null || labelText != null)) {
+                Column {
+                    if (labelText != null) {
+                        Text(labelText, fontSize = 13.sp, color = AppTheme.colors.onSurfaceVariant)
+                    } else if (label != null) {
+                        label.invoke()
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    field()
+                }
+            } else {
+                field()
+            }
             return
         }
         AppUiKit.MIUIX -> {

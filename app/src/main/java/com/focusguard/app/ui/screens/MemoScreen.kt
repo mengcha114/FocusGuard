@@ -42,6 +42,7 @@ import com.focusguard.app.data.*
 import com.focusguard.app.service.MemoReminder
 import com.focusguard.app.ui.theme.FocusColors
 import com.focusguard.app.ui.theme.glassSurface
+import com.focusguard.app.ui.theme.inkCard
 import com.focusguard.app.ui.theme.liquidPanel
 import com.focusguard.app.ui.theme.pressScale
 import com.focusguard.app.ui.theme.isGlassActive
@@ -190,33 +191,42 @@ fun MemoScreen(
                 .padding(horizontal = 16.dp)
         ) {
             // ── Tab 切换 ───────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.card.copy(alpha = 0.6f))
-                    .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                    .padding(3.dp)
-            ) {
-                listOf("待办" to 0, "完成统计" to 1).forEach { (label, index) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (tab == index) palette.accentDeep.copy(alpha = 0.35f) else Color.Transparent)
-                            .clickable { tab = index }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 13.sp,
-                            fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (tab == index) palette.text else palette.haze
-                        )
+            if (LocalAppUiKit.current == AppUiKit.FOCUS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.card.copy(alpha = 0.6f))
+                        .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                        .padding(3.dp)
+                ) {
+                    listOf("待办" to 0, "完成统计" to 1).forEach { (label, index) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (tab == index) palette.accentDeep.copy(alpha = 0.35f) else Color.Transparent)
+                                .clickable { tab = index }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (tab == index) palette.text else palette.haze
+                            )
+                        }
                     }
                 }
+            } else {
+                KitTabRow(
+                    labels = listOf("待办", "完成统计"),
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -572,7 +582,7 @@ private fun OverviewCell(label: String, value: String, style: MemoStyle, palette
             text = value,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+            fontFamily = if (LocalAppUiKit.current == AppUiKit.FOCUS) androidx.compose.ui.text.font.FontFamily.Serif else null,
             color = style.text
         )
         Text(text = label, fontSize = 10.sp, color = style.sub.copy(alpha = 0.8f))
@@ -905,7 +915,7 @@ private fun StatCell(label: String, value: String, palette: FocusColors.Palette,
             text = value,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+            fontFamily = if (LocalAppUiKit.current == AppUiKit.FOCUS) androidx.compose.ui.text.font.FontFamily.Serif else null,
             color = palette.accent
         )
         Spacer(Modifier.height(2.dp))
@@ -1957,6 +1967,8 @@ private fun ImportDialog(
  */
 @Composable
 private fun Modifier.memoGlassCard(style: MemoStyle): Modifier {
+    // Mochi/Miuix：不再叠加备忘录自己的圆角/描边配色，直接用当前库卡片表面。
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) return this.inkCard()
     val shape = RoundedCornerShape(style.corner.dp)
     return if (isGlassActive()) {
         this.clip(shape).glassSurface(

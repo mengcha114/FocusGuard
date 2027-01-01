@@ -16,6 +16,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonColors as MiuixButtonColors
@@ -66,8 +67,19 @@ private data class ResolvedButtonColors(
 private fun resolveButtonColors(colors: AppButtonColors?, filled: Boolean): ResolvedButtonColors {
     val c = AppTheme.colors
     val containerDefault = if (filled) c.primary else Color.Transparent
-    val contentDefault = if (filled) c.onPrimary else c.primary
     val provided = colors ?: AppButtonColors()
+    // 有些按钮只换了容器色（例如“导出诊断日志”用卡片底）：若内容色仍取 onPrimary，
+    // 浅色卡片上会变成白字白底、整颗按钮看不见。容器色是调用方显式指定时按亮度选黑/白字。
+    val customContainer = provided.containerColor != Color.Unspecified
+    val contentDefault = if (filled) {
+        if (customContainer) {
+            if (provided.containerColor.luminance() > 0.5f) Color(0xFF1B1B1F) else Color.White
+        } else {
+            c.onPrimary
+        }
+    } else {
+        c.primary
+    }
     return ResolvedButtonColors(
         container = provided.containerColor.appOrElse(containerDefault),
         content = provided.contentColor.appOrElse(contentDefault),

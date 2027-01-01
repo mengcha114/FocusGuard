@@ -43,7 +43,7 @@ import com.focusguard.app.ui.theme.glassSurface
  * 来源、应用名、置信度等完整字段。
  */
 @Composable
-fun LogScreen() {
+fun LogScreen(embedded: Boolean = false) {
     val context = LocalContext.current
     val logStore = remember { LogStore(context) }
     val settings = remember { com.focusguard.app.data.Settings(context) }
@@ -68,12 +68,14 @@ fun LogScreen() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
-                    text = "检测日志 · v" + com.focusguard.app.BuildConfig.VERSION_NAME,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppTheme.colors.onBackground
-                )
+                if (!embedded) {
+                    Text(
+                        text = "检测日志 · v" + com.focusguard.app.BuildConfig.VERSION_NAME,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppTheme.colors.onBackground
+                    )
+                }
                 Text(
                     text = "共 ${logs.size} 条 · 点击条目展开完整信息",
                     fontSize = 11.sp,
@@ -109,24 +111,47 @@ fun LogScreen() {
         Spacer(modifier = Modifier.height(12.dp))
 
         // ── 展示选项：隐藏耗时/取图/AI 分段用时 ──
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = hideCostDetail,
-                onClick = {
-                    hideCostDetail = !hideCostDetail
-                    settings.logHideCostDetail = hideCostDetail
-                },
-                label = { Text("隐藏耗时明细", fontSize = 12.sp) }
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "耗时 / 取图 / AI 分段用时",
-                fontSize = 11.sp,
-                color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
-            )
+        if (LocalAppUiKit.current == AppUiKit.FOCUS) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = hideCostDetail,
+                    onClick = {
+                        hideCostDetail = !hideCostDetail
+                        settings.logHideCostDetail = hideCostDetail
+                    },
+                    label = { Text("隐藏耗时明细", fontSize = 12.sp) }
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "耗时 / 取图 / AI 分段用时",
+                    fontSize = 11.sp,
+                    color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("隐藏耗时明细", fontSize = 14.sp, color = AppTheme.colors.onBackground)
+                    Text(
+                        text = "耗时 / 取图 / AI 分段用时",
+                        fontSize = 11.sp,
+                        color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
+                    )
+                }
+                Switch(
+                    checked = hideCostDetail,
+                    onCheckedChange = {
+                        hideCostDetail = it
+                        settings.logHideCostDetail = it
+                    }
+                )
+            }
         }
 
         // 诊断文本只算一次并限长：内容过大（带图片 base64）会让渲染直接崩

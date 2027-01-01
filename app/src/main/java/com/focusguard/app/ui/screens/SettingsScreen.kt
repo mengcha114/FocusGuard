@@ -3,6 +3,7 @@ package com.focusguard.app.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -229,14 +230,14 @@ fun SettingsScreen(
                 label = { Text("API 地址") },
                 placeholder = { Text("https://api.moonshot.cn/v1") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable, labelText = "API 地址", placeholderText = "https://api.moonshot.cn/v1"
+                enabled = apiEditable, labelText = "API 地址", placeholderText = "https://api.moonshot.cn/v1", labelAbove = true
 )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = apiKey, onValueChange = { apiKey = it; apiTestMessage = null },
                 label = { Text("API 密钥") }, placeholder = { Text("sk-...") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable, labelText = "API 密钥", placeholderText = "sk-..."
+                enabled = apiEditable, labelText = "API 密钥", placeholderText = "sk-...", labelAbove = true
 )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -244,7 +245,7 @@ fun SettingsScreen(
                 label = { Text("模型名称") },
                 placeholder = { Text("moonshot-v1-8k-vision-preview") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                enabled = apiEditable, labelText = "模型名称", placeholderText = "moonshot-v1-8k-vision-preview"
+                enabled = apiEditable, labelText = "模型名称", placeholderText = "moonshot-v1-8k-vision-preview", labelAbove = true
 )
             Spacer(Modifier.height(10.dp))
 
@@ -257,7 +258,7 @@ fun SettingsScreen(
                 Button(
                     onClick = { apiTestTick++ },
                     enabled = !apiTesting,
-                    modifier = Modifier.weight(1f),
+                    modifier = if (LocalAppUiKit.current == AppUiKit.FOCUS) Modifier.weight(1f) else Modifier,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (apiTesting) {
@@ -285,7 +286,7 @@ fun SettingsScreen(
                                 showApiVerifyDialog = true
                             }
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = if (LocalAppUiKit.current == AppUiKit.FOCUS) Modifier.weight(1f) else Modifier,
                         shape = RoundedCornerShape(12.dp),
                         enabled = !apiTesting
                     ) { Text("修改 API（需答题）", fontSize = 13.sp) }
@@ -330,35 +331,57 @@ fun SettingsScreen(
                 "Gemini" to Triple("gemini", "https://generativelanguage.googleapis.com", "gemini-3.1-flash-lite"),
                 "自定义 API" to Triple("openai", "", "")
             )
-            presets.chunked(2).forEach { rowPresets ->
+            val focusUi = LocalAppUiKit.current == AppUiKit.FOCUS
+            val applyPreset: (Triple<String, String, String>) -> Unit = { cfg ->
+                if (cfg.second.isBlank()) {
+                    // 点击「自定义 API」：清空三个输入框
+                    apiFormat = "openai"
+                    apiBaseUrl = ""
+                    apiKey = ""
+                    modelName = ""
+                } else {
+                    // 点击预设厂商：把预设填入输入框（API 密钥仍需自己填）
+                    apiFormat = cfg.first
+                    apiBaseUrl = cfg.second
+                    modelName = cfg.third
+                }
+                // 改动配置后旧的测试结论失效
+                apiTestMessage = null
+            }
+            if (focusUi) {
+                presets.chunked(2).forEach { rowPresets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowPresets.forEach { (name, cfg) ->
+                            OutlinedButton(
+                                onClick = { applyPreset(cfg) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                enabled = apiEditable
+                            ) {
+                                Text(name, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 库主题下改为紧凑的横向按钮行，标签保持完整，不再堆 4 行大胶囊。
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    rowPresets.forEach { (name, cfg) ->
+                    presets.forEach { (name, cfg) ->
                         OutlinedButton(
-                            onClick = {
-                                if (cfg.second.isBlank()) {
-                                    // 点击「自定义 API」：清空三个输入框
-                                    apiFormat = "openai"
-                                    apiBaseUrl = ""
-                                    apiKey = ""
-                                    modelName = ""
-                                } else {
-                                    // 点击预设厂商：把预设填入输入框（API 密钥仍需自己填）
-                                    apiFormat = cfg.first
-                                    apiBaseUrl = cfg.second
-                                    modelName = cfg.third
-                                }
-                                // 改动配置后旧的测试结论失效
-                                apiTestMessage = null
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            onClick = { applyPreset(cfg) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             enabled = apiEditable
                         ) {
-                            Text(name, fontSize = 11.sp)
+                            Text(name, fontSize = 11.sp, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -376,7 +399,7 @@ fun SettingsScreen(
                 label = { Text("AI 提醒风格（可选）") },
                 placeholder = { Text("例如：检测到娱乐时，用猫娘的口吻撒娇提醒我休息（留空则不设置风格）") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                minLines = 3, labelText = "AI 提醒风格（可选）", placeholderText = "例如：检测到娱乐时，用猫娘的口吻撒娇提醒我休息（留空则不设置风格）"
+                minLines = 3, labelText = "AI 提醒风格（可选）", placeholderText = "例如：检测到娱乐时，用猫娘的口吻撒娇提醒我休息（留空则不设置风格）", labelAbove = true
 )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -402,7 +425,7 @@ fun SettingsScreen(
                 label = { Text("自定义敏感应用（可选）") },
                 placeholder = { Text("包名或应用名片段，逗号分隔，例如：notion, 密码本") },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                minLines = 2, labelText = "自定义敏感应用（可选）", placeholderText = "包名或应用名片段，逗号分隔，例如：notion, 密码本"
+                minLines = 2, labelText = "自定义敏感应用（可选）", placeholderText = "包名或应用名片段，逗号分隔，例如：notion, 密码本", labelAbove = true
 )
             Spacer(Modifier.height(10.dp))
             // ── 可选的隐私加固项（都可在设置里开关） ──
@@ -462,7 +485,7 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = intervalMinutes, onValueChange = { intervalMinutes = it },
                 label = { Text("基础检测间隔（分钟）") },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "基础检测间隔（分钟）"
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "基础检测间隔（分钟）", labelAbove = true
 )
             Spacer(Modifier.height(8.dp))
             Text("置信度阈值: ${(confidenceThreshold * 100).toInt()}%", color = AppTheme.colors.onBackground, fontSize = 14.sp)
@@ -474,7 +497,7 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = consecutiveViolations, onValueChange = { consecutiveViolations = it },
                 label = { Text("连续违规触发次数") },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "连续违规触发次数"
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), labelText = "连续违规触发次数", labelAbove = true
 )
             Spacer(Modifier.height(8.dp))
             // 截屏识别：默认用无障碍截图（不建常驻录屏会话）
@@ -680,7 +703,7 @@ fun SettingsScreen(
                 label = { Text("每日最大 AI 调用次数（0 = 不限制）") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                enabled = tokenSavingEnabled, labelText = "每日最大 AI 调用次数（0 = 不限制）"
+                enabled = tokenSavingEnabled, labelText = "每日最大 AI 调用次数（0 = 不限制）", labelAbove = true
 )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1024,7 +1047,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 90.dp),
-                shape = RoundedCornerShape(12.dp), labelText = "每行一条，留空使用内置箴言", placeholderText = "例如：\n自律给我自由\n拒绝拖延，立刻行动"
+                shape = RoundedCornerShape(12.dp), labelText = "每行一条，留空使用内置箴言", placeholderText = "例如：\n自律给我自由\n拒绝拖延，立刻行动", labelAbove = true
 )
 
             Spacer(Modifier.height(10.dp))
