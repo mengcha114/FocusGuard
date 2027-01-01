@@ -76,7 +76,7 @@ private fun resolveButtonColors(colors: AppButtonColors?, filled: Boolean): Reso
         ),
         disabledContent = provided.disabledContentColor.appOrElse(c.onSurface.copy(alpha = 0.38f)),
     )
-}}
+}
 
 @Composable
 fun Button(
