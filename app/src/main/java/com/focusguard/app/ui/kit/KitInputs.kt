@@ -301,7 +301,7 @@ fun OutlinedTextField(
 ) {
     when (LocalAppUiKit.current) {
         AppUiKit.MOCHI -> {
-            val label = labelText
+            val labelValue = labelText
             val ph = placeholderText
             val field: @Composable () -> Unit = {
                 MochiTextField(
@@ -312,7 +312,7 @@ fun OutlinedTextField(
                     shape = shape ?: ui.feice.mochi.basic.MochiTextFieldDefaults.Shape,
                     textStyle = textStyle ?: MochiTheme.textStyles.body,
                     leading = leadingIcon, trailing = trailingIcon,
-                    supportingText = if (labelAbove) null else label
+                    supportingText = if (labelAbove) null else labelValue
                 )
             }
             if (labelAbove && (label != null || labelText != null)) {
