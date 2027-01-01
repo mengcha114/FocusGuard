@@ -1,9 +1,6 @@
 package com.focusguard.app.ui.kit
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,7 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.focusguard.app.ui.theme.FocusColors
@@ -125,9 +124,15 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
                 FocusColors.setKitPaletteOverride(colors.toFocusPalette())
                 SyncSystemBarAppearance(colors.isLight, !overlay)
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
+                    val baseDensity = LocalDensity.current
+                    val fontScale = AppUiState.mochiFontScale.coerceIn(85, 125)
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MOCHI,
-                        LocalAppColors provides colors
+                        LocalAppColors provides colors,
+                        LocalDensity provides Density(
+                            baseDensity.density,
+                            baseDensity.fontScale * fontScale / 100f
+                        )
                     ) { appContent() }
                 }
             }
@@ -158,18 +163,16 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
                 FocusColors.setKitPaletteOverride(colors.toFocusPalette())
                 SyncSystemBarAppearance(colors.isLight, !overlay)
                 MaterialTheme(colorScheme = colors.toMaterialScheme()) {
+                    val baseDensity = LocalDensity.current
+                    val fontScale = AppUiState.miuixFontScale.coerceIn(85, 125)
                     CompositionLocalProvider(
                         LocalAppUiKit provides AppUiKit.MIUIX,
-                        LocalAppColors provides colors
-                    ) {
-                        // 给 SuperSpinner/SuperDialog 等 Miuix 弹层提供宿主；
-                        // 不额外加状态栏/底栏 inset（根壳仍由原有布局处理）。
-                        top.yukonga.miuix.kmp.basic.Scaffold(
-                            modifier = Modifier.fillMaxSize(),
-                            containerColor = Color.Transparent,
-                            contentWindowInsets = WindowInsets(0, 0, 0, 0)
-                        ) { appContent() }
-                    }
+                        LocalAppColors provides colors,
+                        LocalDensity provides Density(
+                            baseDensity.density,
+                            baseDensity.fontScale * fontScale / 100f
+                        )
+                    ) { appContent() }
                 }
             }
         }

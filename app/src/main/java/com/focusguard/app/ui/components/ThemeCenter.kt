@@ -1,33 +1,45 @@
 package com.focusguard.app.ui.components
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focusguard.app.ui.kit.AlertDialog
 import com.focusguard.app.ui.kit.AppTheme
 import com.focusguard.app.ui.kit.AppUiKit
 import com.focusguard.app.ui.kit.AppUiState
 import com.focusguard.app.ui.kit.FilterChip
 import com.focusguard.app.ui.kit.HorizontalDivider
+import com.focusguard.app.ui.kit.Slider
 import com.focusguard.app.ui.kit.Text
+import com.focusguard.app.ui.kit.TextButton
 import com.focusguard.app.ui.kit.UI_KIT_SWITCH_VISIBLE
 import kotlinx.collections.immutable.toPersistentList
-import top.yukonga.miuix.kmp.basic.SpinnerEntry
-import top.yukonga.miuix.kmp.extra.SuperSpinner
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSliderRow
 
 private val KitOptions = listOf("原生", "Mochi", "Miuix")
 private val AppearanceLabels = listOf("跟随系统", "浅色", "深色")
@@ -183,6 +195,14 @@ private fun MochiThemeCenter(context: Context) {
                 AppUiState.updateMochi(context, controls = MochiControlKeys.getOrElse(index) { "follow" })
             }
         )
+        MochiListSliderRow(
+            value = AppUiState.mochiFontScale.toFloat(),
+            onValueChange = { AppUiState.updateMochi(context, fontScale = it.toInt()) },
+            title = "字体大小",
+            valueText = "${AppUiState.mochiFontScale}%",
+            valueRange = 85f..125f,
+            steps = 7
+        )
         MochiListRow(
             title = "纯黑暗色",
             subtitle = "开启后使用纯黑背景",
@@ -200,14 +220,13 @@ private fun MochiThemeCenter(context: Context) {
 private fun MiuixThemeCenter(context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (UI_KIT_SWITCH_VISIBLE) {
-            SuperSpinner(
+            MiuixChoiceRow(
                 title = "界面组件库",
-                items = KitOptions.map { SpinnerEntry(title = it) },
+                options = KitOptions,
                 selectedIndex = AppUiState.kit.ordinal,
-                onSelectedIndexChange = { index ->
+                onSelect = { index ->
                     AppUiState.setKit(context, AppUiKit.entries.getOrElse(index) { AppUiKit.FOCUS })
-                },
-                renderInRootScaffold = false
+                }
             )
             Text(
                 "切换立即生效；三套组件库的主题设置分别保存，互不覆盖。",
@@ -216,14 +235,13 @@ private fun MiuixThemeCenter(context: Context) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
-        SuperSpinner(
+        MiuixChoiceRow(
             title = "外观",
-            items = AppearanceLabels.map { SpinnerEntry(title = it) },
+            options = AppearanceLabels,
             selectedIndex = appearanceIndex(AppUiState.miuixAppearance),
-            onSelectedIndexChange = { index ->
+            onSelect = { index ->
                 AppUiState.updateMiuix(context, appearance = appearanceValue(index))
-            },
-            renderInRootScaffold = false
+            }
         )
         SuperSwitch(
             title = "Monet 动态取色",
@@ -232,40 +250,125 @@ private fun MiuixThemeCenter(context: Context) {
             onCheckedChange = { AppUiState.updateMiuix(context, monet = it) }
         )
         if (AppUiState.miuixMonet) {
-            SuperSpinner(
+            val seeds = seedOptions("跟随系统壁纸")
+            MiuixChoiceRow(
                 title = "主题色",
-                items = seedOptions("跟随系统壁纸").map { SpinnerEntry(title = it.label) },
-                selectedIndex = seedOptions("跟随系统壁纸").indexOfFirst { it.seed == AppUiState.miuixSeed }.coerceAtLeast(0),
-                onSelectedIndexChange = { index ->
+                options = seeds.map { it.label },
+                selectedIndex = seeds.indexOfFirst { it.seed == AppUiState.miuixSeed }.coerceAtLeast(0),
+                onSelect = { index ->
                     AppUiState.updateMiuix(
                         context,
-                        seed = seedOptions("跟随系统壁纸").getOrElse(index) { SeedOption("", 0) }.seed
+                        seed = seeds.getOrElse(index) { SeedOption("", 0) }.seed
                     )
-                },
-                renderInRootScaffold = false
+                }
             )
-            SuperSpinner(
+            MiuixChoiceRow(
                 title = "配色风格",
-                items = MiuixPaletteStyles.map { SpinnerEntry(title = it) },
+                options = MiuixPaletteStyles,
                 selectedIndex = MiuixPaletteStyles.indexOf(AppUiState.miuixPalette).coerceAtLeast(0),
-                onSelectedIndexChange = { index ->
+                onSelect = { index ->
                     AppUiState.updateMiuix(
                         context,
                         palette = MiuixPaletteStyles.getOrElse(index) { "TonalSpot" }
                     )
-                },
-                renderInRootScaffold = false
+                }
             )
-            SuperSpinner(
+            MiuixChoiceRow(
                 title = "颜色规格",
-                items = MiuixSpecs.map { SpinnerEntry(title = it) },
+                options = MiuixSpecs,
                 selectedIndex = MiuixSpecs.indexOf(AppUiState.miuixSpec).coerceAtLeast(0),
-                onSelectedIndexChange = { index ->
+                onSelect = { index ->
                     AppUiState.updateMiuix(context, spec = MiuixSpecs.getOrElse(index) { "Spec2021" })
-                },
-                renderInRootScaffold = false
+                }
             )
         }
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("字体大小", fontSize = 15.sp, color = AppTheme.colors.onBackground)
+                Text(
+                    text = "${AppUiState.miuixFontScale}%",
+                    fontSize = 13.sp,
+                    color = AppTheme.colors.onSurfaceVariant
+                )
+            }
+            Slider(
+                value = AppUiState.miuixFontScale.toFloat(),
+                onValueChange = { AppUiState.updateMiuix(context, fontScale = it.toInt()) },
+                valueRange = 85f..125f,
+                steps = 7,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/**
+ * Miuix 的选择行：仅使用 SuperArrow + 普通 Dialog 承载选项。
+ * 不使用 SuperSpinner：它的弹层依赖 NavHost 内的 NavigationEventDispatcher，
+ * 在主题根里会抛 No NavigationEventDispatcherOwner 导致闪退。
+ */
+@Composable
+private fun MiuixChoiceRow(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    summary: String? = null,
+) {
+    var show by remember { mutableStateOf(false) }
+    val selected = options.getOrElse(selectedIndex) { "" }
+    top.yukonga.miuix.kmp.extra.SuperArrow(
+        title = title,
+        summary = summary,
+        endActions = {
+            Text(
+                text = selected,
+                fontSize = 14.sp,
+                color = AppTheme.colors.onSurfaceVariant,
+                maxLines = 1
+            )
+        },
+        onClick = { show = true }
+    )
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text(title) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    options.forEachIndexed { index, label ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelect(index)
+                                    show = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            top.yukonga.miuix.kmp.basic.RadioButton(
+                                selected = index == selectedIndex,
+                                onClick = null
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { show = false }) { Text("关闭") }
+            }
+        )
     }
 }
 

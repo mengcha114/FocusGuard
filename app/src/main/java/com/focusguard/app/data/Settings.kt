@@ -29,6 +29,8 @@ class Settings(context: Context) {
         private const val KEY_MIUIX_SEED = "miuix_seed"
         private const val KEY_MIUIX_PALETTE = "miuix_palette"
         private const val KEY_MIUIX_SPEC = "miuix_spec"
+        private const val KEY_MOCHI_FONT_SCALE = "mochi_font_scale"
+        private const val KEY_MIUIX_FONT_SCALE = "miuix_font_scale"
         private const val KEY_API_FORMAT = "api_format"
         
         // Detection settings
@@ -367,6 +369,11 @@ gacha
         get() = prefs.getBoolean(KEY_MOCHI_PURE_BLACK, false)
         set(value) = prefs.edit().putBoolean(KEY_MOCHI_PURE_BLACK, value).apply()
 
+    /** Mochi 主题独立字号，85..125（%）；不与原生外观字号共用。 */
+    var mochiFontScale: Int
+        get() = prefs.getInt(KEY_MOCHI_FONT_SCALE, 100).coerceIn(85, 125)
+        set(value) = prefs.edit().putInt(KEY_MOCHI_FONT_SCALE, value.coerceIn(85, 125)).apply()
+
     /** 0=跟随系统，1=深色，2=浅色 */
     var miuixAppearance: Int
         get() = prefs.getInt(KEY_MIUIX_APPEARANCE, 0)
@@ -388,6 +395,11 @@ gacha
     var miuixSpec: String
         get() = prefs.getString(KEY_MIUIX_SPEC, "Spec2021") ?: "Spec2021"
         set(value) = prefs.edit().putString(KEY_MIUIX_SPEC, value).apply()
+
+    /** Miuix 主题独立字号，85..125（%）；不与原生外观字号共用。 */
+    var miuixFontScale: Int
+        get() = prefs.getInt(KEY_MIUIX_FONT_SCALE, 100).coerceIn(85, 125)
+        set(value) = prefs.edit().putInt(KEY_MIUIX_FONT_SCALE, value.coerceIn(85, 125)).apply()
 
 
 

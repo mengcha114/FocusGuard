@@ -139,7 +139,7 @@ TabRow(
             }
         }
         } else {
-            KitTabRow(
+            KitTabButtons(
                 labels = listOf("全部 (${apps.size})", "游戏/娱乐", "学习/办公", "需 AI 识别"),
                 selectedIndex = selectedTab,
                 onSelect = { selectedIndex -> selectedTab = selectedIndex }

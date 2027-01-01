@@ -46,6 +46,11 @@ object AppUiState {
         private set
     var mochiPureBlack by mutableStateOf(false)
         private set
+    var mochiFontScale by mutableIntStateOf(100)
+        private set
+
+    var miuixFontScale by mutableIntStateOf(100)
+        private set
 
     var miuixAppearance by mutableIntStateOf(0)
         private set
@@ -69,11 +74,13 @@ object AppUiState {
         mochiList = s.mochiList
         mochiControls = s.mochiControls
         mochiPureBlack = s.mochiPureBlack
+        mochiFontScale = s.mochiFontScale
         miuixAppearance = s.miuixAppearance.coerceIn(0, 2)
         miuixMonet = s.miuixMonet
         miuixSeed = s.miuixSeed
         miuixPalette = s.miuixPalette
         miuixSpec = s.miuixSpec
+        miuixFontScale = s.miuixFontScale
         loaded = true
     }
 
@@ -92,6 +99,7 @@ object AppUiState {
         list: String = mochiList,
         controls: String = mochiControls,
         pureBlack: Boolean = mochiPureBlack,
+        fontScale: Int = mochiFontScale,
     ) {
         val s = Settings(context.applicationContext)
         s.mochiAppearance = appearance.coerceIn(0, 2)
@@ -101,6 +109,7 @@ object AppUiState {
         s.mochiList = list
         s.mochiControls = controls
         s.mochiPureBlack = pureBlack
+        s.mochiFontScale = fontScale.coerceIn(85, 125)
         mochiAppearance = appearance.coerceIn(0, 2)
         mochiLook = look
         mochiSeed = seed
@@ -108,6 +117,7 @@ object AppUiState {
         mochiList = list
         mochiControls = controls
         mochiPureBlack = pureBlack
+        mochiFontScale = fontScale.coerceIn(85, 125)
     }
 
     fun updateMiuix(
@@ -117,6 +127,7 @@ object AppUiState {
         seed: Int = miuixSeed,
         palette: String = miuixPalette,
         spec: String = miuixSpec,
+        fontScale: Int = miuixFontScale,
     ) {
         val s = Settings(context.applicationContext)
         s.miuixAppearance = appearance.coerceIn(0, 2)
@@ -124,10 +135,12 @@ object AppUiState {
         s.miuixSeed = seed
         s.miuixPalette = palette
         s.miuixSpec = spec
+        s.miuixFontScale = fontScale.coerceIn(85, 125)
         miuixAppearance = appearance.coerceIn(0, 2)
         miuixMonet = monet
         miuixSeed = seed
         miuixPalette = palette
         miuixSpec = spec
+        miuixFontScale = fontScale.coerceIn(85, 125)
     }
 }
