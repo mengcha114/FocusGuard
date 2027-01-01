@@ -34,7 +34,8 @@ data class PermissionItem(
     val description: String,
     val icon: ImageVector,
     val isGranted: Boolean,
-    val isRequired: Boolean = true
+    val isRequired: Boolean = true,
+    val actionLabel: String = "授权"
 )
 
 @Composable
@@ -111,6 +112,19 @@ fun PermissionSetupScreen(
                 icon = Icons.Default.BatteryChargingFull,
                 isGranted = PermissionChecker.isBatteryOptimizationIgnored(context),
                 isRequired = false
+            ),
+            // 国产 ROM 的「自启动 / 关联启动 / 后台活动」不是 Android 运行时权限，
+            // 无法从应用内申请或检测；这里只给出系统入口和路径，样式沿用同一张权限卡片。
+            PermissionItem(
+                key = "background_keepalive",
+                title = "后台运行与保活（系统设置）",
+                description = "华为/荣耀：手机管家 → 应用启动管理 → 专注卫士 → 先关闭「自动管理」，" +
+                    "再允许自启动、关联启动、后台活动；其他品牌在电池/后台管理里设置。" +
+                    "如系统另有「后台弹出界面」权限也请开启。此项需手动设置，App 无法自动检测。",
+                icon = Icons.Default.BatteryChargingFull,
+                isGranted = false,
+                isRequired = false,
+                actionLabel = "去设置"
             ),
             // ── 系统自带的设备管理员（免 root / 免 Shizuku，人人可用） ──
             PermissionItem(
@@ -394,7 +408,7 @@ private fun PermissionCard(item: PermissionItem, onRequest: () -> Unit) {
             }
             if (!item.isGranted) {
                 TextButton(onClick = onRequest) {
-                    Text("授权", color = AppTheme.colors.primary)
+                    Text(item.actionLabel, color = AppTheme.colors.primary)
                 }
             }
         }

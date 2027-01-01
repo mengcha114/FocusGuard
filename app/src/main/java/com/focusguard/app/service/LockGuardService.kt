@@ -743,6 +743,9 @@ class LockGuardService : Service() {
                         runCatching {
                             com.focusguard.app.service.MonitorService.ensureMonitoring(applicationContext, "lockguard-tick")
                         }
+                        runCatching {
+                            com.focusguard.app.util.AccessibilityKeeper.ensure(applicationContext)
+                        }
                     }.start()
                 }
         // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）

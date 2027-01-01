@@ -1172,6 +1172,7 @@ class MainActivity : ComponentActivity() {
                 }
                 settingsPageLauncher.launch(intent)
             }
+            "background_keepalive" -> openBackgroundKeepAliveSettings()
             "exact_alarm" -> {
                 // Android 12+ 才存在这个设置页；14+ 新装默认关闭，必须让用户能一键打开
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1299,6 +1300,92 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * 打开系统的「后台运行 / 应用启动管理」。
+     *
+     * 自启动、关联启动、后台活动不是 Android 运行时权限，无法在应用内申请或检测，
+     * 只能跳到厂商设置页让用户手动打开。这里按厂商尝试常见入口，全部失败再退回
+     * 本应用的应用详情页。与 DSH Go 的「后台运行」页用的是同一类入口。
+     */
+    private fun openBackgroundKeepAliveSettings() {
+        val maker = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
+        val pages = ArrayList<Intent>()
+        fun addPage(pkg: String, cls: String) {
+            pages.add(Intent().setComponent(android.content.ComponentName(pkg, cls)))
+        }
+        when {
+            maker.contains("huawei") -> {
+                addPage(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                )
+                addPage(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"
+                )
+                addPage(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.optimize.process.ProtectActivity"
+                )
+            }
+            maker.contains("honor") || maker.contains("hihonor") -> {
+                addPage(
+                    "com.hihonor.systemmanager",
+                    "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                )
+                addPage(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                )
+            }
+            maker.contains("xiaomi") || maker.contains("redmi") || maker.contains("poco") -> {
+                addPage(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                )
+            }
+            maker.contains("vivo") || maker.contains("iqoo") -> {
+                addPage(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+                )
+                addPage(
+                    "com.iqoo.secure",
+                    "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"
+                )
+            }
+            maker.contains("oppo") || maker.contains("oneplus") || maker.contains("realme") -> {
+                addPage(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+                )
+                addPage(
+                    "com.oplus.safecenter",
+                    "com.oplus.safecenter.permission.startup.StartupAppListActivity"
+                )
+            }
+        }
+        // 所有厂商都有的兜底：本应用的应用详情页，里面通常能进电池/后台管理。
+        pages.add(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+        )
+        for (intent in pages) {
+            if (runCatching {
+                    settingsPageLauncher.launch(intent)
+                    true
+                }.getOrDefault(false)
+            ) return
+        }
+        Toast.makeText(
+            this,
+            "请到系统设置 → 电池/应用启动管理里手动设置",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     /** 首次 Dhizuku 授权后重启主进程，清理授权前的 Binder/DPM 缓存。 */

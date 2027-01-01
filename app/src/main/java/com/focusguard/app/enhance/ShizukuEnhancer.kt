@@ -210,6 +210,8 @@ object ShizukuEnhancer {
         runCommand("am", "set-standby-bucket", pkg, "active")
         runCommand("appops", "set", pkg, "SYSTEM_ALERT_WINDOW", "allow")
         runCommand("appops", "set", pkg, "SCHEDULE_EXACT_ALARM", "allow")
+        // 允许 AccessibilityKeeper 在无障碍被 ROM 关闭后自行写回（参考 DSH Go A11yKeeper）
+        runCommand("pm", "grant", pkg, "android.permission.WRITE_SECURE_SETTINGS")
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             runCommand("pm", "grant", pkg, "android.permission.POST_NOTIFICATIONS")
         }

@@ -712,11 +712,12 @@ gacha
     
     // Permission states
     /**
-     * 离开应用时把自己从最近任务里移除（防被顺手划掉=杀进程导致守护中断）。默认开。
-     * 实现方式：MainActivity.onUserLeaveHint → finishAndRemoveTask()。
+     * 离开应用时把自己从最近任务里移除。默认关闭（显示卡片）：
+     * 华为/荣耀等 ROM 需要卡片可见才能在最近任务里「锁定」，锁定的应用才不容易被一键清理；
+     * 需要防划掉时可手动打开（MainActivity.onUserLeaveHint → finishAndRemoveTask()）。
      */
     var hideFromRecents: Boolean
-        get() = prefs.getBoolean("hide_from_recents", true)
+        get() = prefs.getBoolean("hide_from_recents", false)
         set(value) = prefs.edit().putBoolean("hide_from_recents", value).apply()
 
     /**

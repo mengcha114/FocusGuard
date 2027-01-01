@@ -160,6 +160,9 @@ object LockGuardAlarm {
                     return
                 }
 
+                // 无障碍被 ROM 关闭后自动写回（需 WRITE_SECURE_SETTINGS；无权限时静默跳过）
+                runCatching { com.focusguard.app.util.AccessibilityKeeper.ensure(appCtx) }
+
                 // 守护中但未锁机：进程被划掉后由闹钟把检测链路拉回来。
                 // 此前这里直接 return，守护态只剩同生共死的 :keeper 进程和 15 分钟一次的
                 // WorkManager，划掉最近任务后监视会直接停掉。

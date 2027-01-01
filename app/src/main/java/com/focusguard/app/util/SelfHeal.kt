@@ -67,9 +67,12 @@ object SelfHeal {
                             com.focusguard.app.enhance.LockPolicies.reconcileLockCleanup(app)
                         }.onFailure { Log.w(TAG, "收尾重试失败($reason)：${it.message}") }
                         if (active) {
+                            // 无障碍被 ROM 杀掉后写回（需要 WRITE_SECURE_SETTINGS；走 Shizuku）：
+                            // Shizuku 路径写回后，再兜底用 ContentResolver 直接写（DSH Go A11yKeeper 同款）
                             runCatching {
                                 com.focusguard.app.enhance.ShizukuEnhancer.ensureAccessibility(app)
                             }
+                            runCatching { AccessibilityKeeper.ensure(app) }
                             // 外置看门狗：被删/被杀后能重建
                             runCatching {
                                 com.focusguard.app.util.GuardShellWatchdog.ensure(app)

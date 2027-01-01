@@ -124,10 +124,16 @@ fun LockHardeningCard() {
         var hideRecents by remember { mutableStateOf(settings.hideFromRecents) }
         SwitchRow(
             title = "隐藏最近任务",
-            hint = "已固定为不出现在最近任务（此开关仅作记录）",
-            checked = true,
-            enabled = false
-        ) { _ -> }
+            hint = "默认关闭：保留最近任务卡片，方便在系统里锁定卡片防止被一键清理；开启后离开应用即从最近任务移除",
+            checked = hideRecents,
+            enabled = true
+        ) { value ->
+            hideRecents = value
+            settings.hideFromRecents = value
+            android.widget.Toast.makeText(
+                context, "已自动保存", android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
 
         // 没有 Shizuku/Dhizuku 的用户：用系统「强行停止」把被锁应用真正停掉
         var forceStop by remember { mutableStateOf(settings.forceStopUnlocked) }
