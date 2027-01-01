@@ -962,7 +962,7 @@ fun SettingsScreen(
 
         // ── 界面主题（含锁机箴言） ────────────────────────────────
         SettingsSection(title = "界面主题", icon = Icons.Default.Palette) {
-            com.focusguard.app.ui.components.ThemePicker()
+            com.focusguard.app.ui.components.ThemeCenter()
 
             Spacer(Modifier.height(14.dp))
             HorizontalDivider(

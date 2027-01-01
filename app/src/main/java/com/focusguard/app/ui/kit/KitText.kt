@@ -48,11 +48,11 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    style: TextStyle = TextStyle.Unspecified,
+    style: TextStyle? = null,
 ) {
     when (LocalAppUiKit.current) {
         AppUiKit.FOCUS -> {
-            val base = if (style == TextStyle.Unspecified) M3LocalTextStyle.current else style
+            val base = style ?: M3LocalTextStyle.current
             M3Text(
                 text = text, modifier = modifier, color = color, fontSize = fontSize,
                 fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
@@ -64,14 +64,16 @@ fun Text(
         }
 
         AppUiKit.MOCHI -> {
-            val base = if (style == TextStyle.Unspecified) MochiLocalTextStyle.current else style
-            val merged = base.merge(
-                TextStyle(
-                    fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight,
-                    fontFamily = fontFamily, letterSpacing = letterSpacing,
-                    textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight
-                )
-            )
+            val base = style ?: MochiLocalTextStyle.current
+            var merged = base
+            if (fontSize != TextUnit.Unspecified) merged = merged.copy(fontSize = fontSize)
+            if (fontStyle != null) merged = merged.copy(fontStyle = fontStyle)
+            if (fontWeight != null) merged = merged.copy(fontWeight = fontWeight)
+            if (fontFamily != null) merged = merged.copy(fontFamily = fontFamily)
+            if (letterSpacing != TextUnit.Unspecified) merged = merged.copy(letterSpacing = letterSpacing)
+            if (textDecoration != null) merged = merged.copy(textDecoration = textDecoration)
+            if (textAlign != null) merged = merged.copy(textAlign = textAlign)
+            if (lineHeight != TextUnit.Unspecified) merged = merged.copy(lineHeight = lineHeight)
             MochiText(
                 text = text, modifier = modifier, color = color, style = merged,
                 maxLines = maxLines, overflow = overflow, softWrap = softWrap
@@ -79,7 +81,7 @@ fun Text(
         }
 
         AppUiKit.MIUIX -> {
-            val base = if (style == TextStyle.Unspecified) MiuixTheme.textStyles.main else style
+            val base = style ?: MiuixTheme.textStyles.main
             MiuixText(
                 text = text, modifier = modifier, color = color, fontSize = fontSize,
                 fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,

@@ -227,7 +227,7 @@ fun OutlinedTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = TextStyle.Unspecified,
+    textStyle: TextStyle? = null,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
@@ -246,7 +246,7 @@ fun OutlinedTextField(
     shape: Shape = RoundedCornerShape(4.dp),
     colors: TextFieldColors = M3OutlinedTextFieldDefaults.colors(),
 ) {
-    val style = if (textStyle == TextStyle.Unspecified) M3LocalTextStyle.current else textStyle
+    val style = textStyle ?: M3LocalTextStyle.current
     M3OutlinedTextField(
         value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
         readOnly = readOnly, textStyle = style, label = label, placeholder = placeholder,

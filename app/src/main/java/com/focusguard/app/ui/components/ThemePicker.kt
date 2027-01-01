@@ -42,7 +42,7 @@ import com.focusguard.app.ui.theme.pressScale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThemePicker() {
+fun FocusThemeOptions() {
     val context = LocalContext.current
     ThemeState.ensureLoaded(context)
     val mode = ThemeState.mode
