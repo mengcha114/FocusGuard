@@ -165,7 +165,8 @@ fun FxPrimaryButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val backdrop = com.focusguard.app.ui.theme.LocalAppBackdrop.current
-    val liquid = backdrop != null &&
+    val liquid = com.focusguard.app.ui.kit.LocalAppUiKit.current == com.focusguard.app.ui.kit.AppUiKit.FOCUS &&
+        backdrop != null &&
         com.focusguard.app.ui.theme.AppearanceState.get(
             androidx.compose.ui.platform.LocalContext.current
         ).cardStyle == com.focusguard.app.ui.theme.Appearance.CARD_LIQUID

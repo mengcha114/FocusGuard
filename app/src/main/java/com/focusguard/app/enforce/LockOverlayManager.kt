@@ -116,9 +116,14 @@ object LockOverlayManager {
      * 锁机页卡片圆角：跟随「外观 → 卡片 → 圆角」的滑动值（6–40dp）。
      * 之前这里写死 12/20dp，用户在设置里调圆角对锁机页完全无效。
      */
-    private fun cardRadiusPx(context: Context): Float =
-        com.focusguard.app.ui.theme.AppearanceState.get(context).cardCorner *
-            context.resources.displayMetrics.density
+    private fun cardRadiusPx(context: Context): Float {
+        val dp = when (com.focusguard.app.ui.kit.AppUiState.kit) {
+            com.focusguard.app.ui.kit.AppUiKit.MOCHI -> 26f
+            com.focusguard.app.ui.kit.AppUiKit.MIUIX -> 16f
+            else -> com.focusguard.app.ui.theme.AppearanceState.get(context).cardCorner.toFloat()
+        }
+        return dp * context.resources.displayMetrics.density
+    }
 
     private fun scratchWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
@@ -930,6 +935,12 @@ object LockOverlayManager {
      */
     private fun buildBackground(context: Context): android.graphics.drawable.Drawable {
         val p = palette(context)
+        // Mochi/Miuix 下不使用原生外观的背景图/渐变/光晕，避免原生设置泄漏到悬浮窗。
+        if (com.focusguard.app.ui.kit.AppUiState.kit != com.focusguard.app.ui.kit.AppUiKit.FOCUS) {
+            return GradientDrawable().apply {
+                setColor(android.graphics.Color.parseColor(com.focusguard.app.ui.theme.FocusColors.hex(p.bg)))
+            }
+        }
         val a = com.focusguard.app.ui.theme.AppearanceState.get(context)
         val bg = android.graphics.Color.parseColor(com.focusguard.app.ui.theme.FocusColors.hex(p.bg))
         val surface = android.graphics.Color.parseColor(com.focusguard.app.ui.theme.FocusColors.hex(p.surface))
@@ -1005,10 +1016,14 @@ object LockOverlayManager {
 
     /** 倒计时字体：与 Compose 锁机页一致（衬线 / 无衬线 / 等宽）。 */
     private fun lockTypeface(context: Context): Typeface =
-        when (com.focusguard.app.ui.theme.AppearanceState.get(context).lockFont) {
-            com.focusguard.app.ui.theme.Appearance.FONT_SANS -> Typeface.create("sans-serif", Typeface.BOLD)
-            com.focusguard.app.ui.theme.Appearance.FONT_MONO -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            else -> Typeface.create("serif", Typeface.BOLD)
+        if (com.focusguard.app.ui.kit.AppUiState.kit != com.focusguard.app.ui.kit.AppUiKit.FOCUS) {
+            Typeface.create("sans-serif", Typeface.BOLD)
+        } else {
+            when (com.focusguard.app.ui.theme.AppearanceState.get(context).lockFont) {
+                com.focusguard.app.ui.theme.Appearance.FONT_SANS -> Typeface.create("sans-serif", Typeface.BOLD)
+                com.focusguard.app.ui.theme.Appearance.FONT_MONO -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                else -> Typeface.create("serif", Typeface.BOLD)
+            }
         }
 
     private fun buildContent(

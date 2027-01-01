@@ -23,6 +23,9 @@ import com.focusguard.app.enhance.DhizukuEnhancer
 import com.focusguard.app.enhance.LockPolicies
 import com.focusguard.app.enhance.ShizukuEnhancer
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.extra.SuperSwitch
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListRow
 
 /**
  * 设置页的加固 / 增强 / 关于卡片。
@@ -498,6 +501,31 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
+    if (LocalAppUiKit.current == AppUiKit.MIUIX) {
+        SuperSwitch(
+            title = title,
+            summary = hint,
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled
+        )
+        return
+    }
+    if (LocalAppUiKit.current == AppUiKit.MOCHI) {
+        MochiListRow(
+            title = title,
+            subtitle = hint,
+            enabled = enabled,
+            trailing = {
+                MochiSwitch(
+                    checked = checked,
+                    onCheckedChange = onChange,
+                    enabled = enabled
+                )
+            }
+        )
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
             Text(

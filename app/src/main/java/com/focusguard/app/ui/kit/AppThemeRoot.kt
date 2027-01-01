@@ -88,13 +88,15 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
 
     when (AppUiState.kit) {
         AppUiKit.FOCUS -> {
+            // 进入原生主题前先清掉组件库给旧视图/旧页面设的全局调色板，
+            // 否则切回原生时会沿用上一次 Mochi/Miuix 的颜色。
+            FocusColors.setKitPaletteOverride(null)
             FocusGuardTheme(
                 themeMode = ThemeState.mode,
                 accentOverride = ThemeState.accent
             ) {
                 val cs = MaterialTheme.colorScheme
                 val colors = remember(cs) { cs.toAppColors() }
-                FocusColors.setKitPaletteOverride(null)
                 SyncSystemBarAppearance(colors.isLight, !overlay)
                 CompositionLocalProvider(
                     LocalAppUiKit provides AppUiKit.FOCUS,
@@ -142,7 +144,7 @@ fun AppThemeRoot(overlay: Boolean = false, content: @Composable () -> Unit) {
             val controller = remember(mode, seed, palette, spec) {
                 ThemeController(
                     colorSchemeMode = mode,
-                    keyColor = if (seed != 0) Color(seed) else null,
+                    keyColor = if (seed != 0 && AppUiState.miuixMonet) Color(seed) else null,
                     colorSpec = spec,
                     paletteStyle = palette
                 )

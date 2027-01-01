@@ -117,8 +117,11 @@ fun HomeScreen(
                         interactionSource = interaction,
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(56.dp)
-                            .then(Modifier.liquidElastic()),
+                            .then(
+                                if (LocalAppUiKit.current == AppUiKit.FOCUS)
+                                    Modifier.height(56.dp).then(Modifier.liquidElastic())
+                                else Modifier
+                            ),
                         shape = RoundedCornerShape(18.dp),
                         colors = if (serviceRunning) ButtonDefaults.buttonColors(
                             containerColor = AppTheme.colors.error.copy(alpha = 0.16f),
@@ -142,8 +145,11 @@ fun HomeScreen(
                         interactionSource = testInteraction,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp)
-                            .then(Modifier.liquidElastic()),
+                            .then(
+                                if (LocalAppUiKit.current == AppUiKit.FOCUS)
+                                    Modifier.height(56.dp).then(Modifier.liquidElastic())
+                                else Modifier
+                            ),
                         shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(1.dp, AppTheme.colors.outline)
                     ) {
@@ -323,6 +329,7 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
     val scheme = AppTheme.colors
     val accent = if (serviceRunning) scheme.primary else scheme.onSurfaceVariant
     val on = animationsEnabled()
+    val isFocus = LocalAppUiKit.current == AppUiKit.FOCUS
 
     // 专注指数环：从 0 平滑填充到目标值
     val ring = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -347,16 +354,20 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = 0.20f),
-                        scheme.surfaceVariant.copy(alpha = 0.55f)
+            .then(
+                if (isFocus) Modifier
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                accent.copy(alpha = 0.20f),
+                                scheme.surfaceVariant.copy(alpha = 0.55f)
+                            )
+                        )
                     )
-                )
+                    .then(Modifier.inkCardCompatBorder())
+                else Modifier.inkCard()
             )
-            .then(Modifier.inkCardCompatBorder())
             .padding(20.dp)
     ) {
         Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
@@ -378,7 +389,7 @@ private fun HeroStatusCard(serviceRunning: Boolean, focusScore: Int) {
                     "${(ring.value * 100).toInt()}",
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontFamily = if (isFocus) androidx.compose.ui.text.font.FontFamily.Serif else null,
                     color = scheme.onSurface
                 )
                 Text("专注", fontSize = 10.sp, color = scheme.onSurfaceVariant)
@@ -463,11 +474,7 @@ fun StatCard(
         if (on) shown.animateTo(value.toFloat(), androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         else shown.snapTo(value.toFloat())
     }
-    Column(
-        modifier = modifier
-            .then(Modifier.inkCardCompat())
-            .padding(horizontal = 12.dp, vertical = 14.dp)
-    ) {
+    val content: @Composable () -> Unit = {
         Box(
             Modifier
                 .size(30.dp)
@@ -493,6 +500,17 @@ fun StatCard(
             fontSize = 12.sp,
             color = AppTheme.colors.onSurfaceVariant
         )
+    }
+    if (LocalAppUiKit.current == AppUiKit.FOCUS) {
+        Column(
+            modifier = modifier
+                .then(Modifier.inkCardCompat())
+                .padding(horizontal = 12.dp, vertical = 14.dp)
+        ) { content() }
+    } else {
+        Card(modifier = modifier) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) { content() }
+        }
     }
 }
 

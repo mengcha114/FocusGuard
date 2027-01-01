@@ -983,6 +983,7 @@ internal fun LockScreenContent(
     onStartChallenge: (Int) -> Unit,
     onUnlocked: () -> Unit
 ) {
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     var remainingSeconds by remember { mutableIntStateOf(lockState.remainingSeconds) }
     var isWorkPhase by remember { mutableStateOf(lockState.pomodoroIsWorkPhase) }
     var phaseSeconds by remember { mutableIntStateOf(lockState.pomodoroRemainingSeconds) }
@@ -1111,7 +1112,13 @@ internal fun LockScreenContent(
     val progress = if (totalSeconds <= 0) 0f
         else (shownSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
 
-    val appearance = com.focusguard.app.ui.theme.AppearanceState.get(mottoContext)
+    // 原生外观的时钟/箴言显示开关只在原生主题生效；
+    // Mochi/Miuix 下忽略，避免原生设置影响其他主题的锁机页。
+    val appearance = remember(mottoContext, isFocusKit) {
+        if (isFocusKit) com.focusguard.app.ui.theme.AppearanceState.get(mottoContext) else null
+    }
+    val showClock = appearance?.showClock ?: true
+    val showMotto = appearance?.showMotto ?: true
     // 锁机页同样注入背景图层：液态玻璃卡片在这里也要有真实折射，
     // 否则切到液态后只有主界面生效、锁机页仍是旧的渐变近似。
     val bgBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop {
@@ -1134,17 +1141,19 @@ internal fun LockScreenContent(
             base = palette.bg,
             surface = palette.surface
         )
-        // 中央夜光光晕（呼吸）——模拟夜光表盘反光
-        Box(
-            modifier = Modifier
-                .size(560.dp)
-                .align(Alignment.Center)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = glowAlpha * 1.5f), Color.Transparent)
+        // 中央夜光光晕（呼吸）——仅原生主题使用；库主题使用库的分组背景。
+        if (isFocusKit) {
+            Box(
+                modifier = Modifier
+                    .size(560.dp)
+                    .align(Alignment.Center)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = glowAlpha * 1.5f), Color.Transparent)
+                        )
                     )
-                )
-        )
+            )
+        }
 
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier.fillMaxSize()
@@ -1167,7 +1176,7 @@ internal fun LockScreenContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        if (appearance.showClock) {
+                        if (showClock) {
                             val timeFormat = remember {
                                 java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                             }
@@ -1245,7 +1254,7 @@ internal fun LockScreenContent(
                         verticalArrangement = Arrangement.Center
                     ) {
                         // 励志语录
-                        if (appearance.showMotto) {
+                        if (showMotto) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1351,7 +1360,7 @@ internal fun LockScreenContent(
                     val dateFormat = remember {
                         java.text.SimpleDateFormat("M月d日 EEEE", java.util.Locale.getDefault())
                     }
-                    if (appearance.showClock) {
+                    if (showClock) {
                     Text(
                         text = timeFormat.format(java.util.Date(nowMillis)),
                         fontSize = 34.sp,
@@ -1436,7 +1445,7 @@ internal fun LockScreenContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // ── 励志语录卡（外观设置可关闭） ────────────────────────
-                    if (appearance.showMotto) Box(
+                    if (showMotto) Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .inkCard()
@@ -1538,11 +1547,15 @@ private fun StatusPill(
     palette: com.focusguard.app.ui.theme.FocusColors.Palette,
     locked: Boolean
 ) {
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(accent.copy(alpha = 0.16f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .background(if (isFocusKit) accent.copy(alpha = 0.16f) else AppTheme.colors.secondaryContainer)
+            .then(
+                if (isFocusKit) Modifier.border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(50))
+                else Modifier
+            )
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1565,8 +1578,11 @@ private fun StatusPill(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(palette.card.copy(alpha = 0.85f))
-                    .border(1.dp, palette.line, RoundedCornerShape(12.dp))
+                    .background(if (isFocusKit) palette.card.copy(alpha = 0.85f) else AppTheme.colors.surfaceContainerHigh)
+                    .then(
+                        if (isFocusKit) Modifier.border(1.dp, palette.line, RoundedCornerShape(12.dp))
+                        else Modifier
+                    )
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
@@ -1747,8 +1763,11 @@ private fun CountdownRing(
             // 每一位独立滚动：数字变化时旧值上移淡出、新值自下滑入（120ms）。
             val digits = if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
             val ringContext = androidx.compose.ui.platform.LocalContext.current
-            val lockFont = com.focusguard.app.ui.theme.AppearanceState.get(ringContext).lockFont
-            val digitFamily = when (lockFont) {
+            val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
+            val lockFont = if (isFocusKit) {
+                com.focusguard.app.ui.theme.AppearanceState.get(ringContext).lockFont
+            } else null
+            val digitFamily: FontFamily? = if (!isFocusKit) null else when (lockFont) {
                 com.focusguard.app.ui.theme.Appearance.FONT_SANS -> FontFamily.SansSerif
                 com.focusguard.app.ui.theme.Appearance.FONT_MONO -> FontFamily.Monospace
                 else -> FontFamily.Serif
@@ -1804,6 +1823,7 @@ private fun CountdownRing(
 @Composable
 private fun LockMemoCard(accent: Color, palette: com.focusguard.app.ui.theme.FocusColors.Palette) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     val memoStore = remember { com.focusguard.app.data.MemoStore(context) }
     var pending by remember { mutableStateOf(memoStore.getPending()) }
 
@@ -1811,11 +1831,12 @@ private fun LockMemoCard(accent: Color, palette: com.focusguard.app.ui.theme.Foc
     if (pending.isEmpty()) return
 
     Box(
-        modifier = Modifier
+        modifier = (if (isFocusKit) Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(palette.card.copy(alpha = 0.6f))
             .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        else Modifier.fillMaxWidth().inkCard())
             .padding(horizontal = 18.dp, vertical = 15.dp)
     ) {
         Column {
@@ -1918,11 +1939,13 @@ private fun MiniStat(
     accent: Color,
     palette: com.focusguard.app.ui.theme.FocusColors.Palette
 ) {
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     Column(
-        modifier = Modifier
+        modifier = (if (isFocusKit) Modifier
             .clip(RoundedCornerShape(12.dp))
             .background(palette.card.copy(alpha = 0.6f))
             .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        else Modifier.inkCard())
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1937,12 +1960,14 @@ private fun UnlockCard(
     palette: com.focusguard.app.ui.theme.FocusColors.Palette,
     content: @Composable () -> Unit
 ) {
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     Box(
-        modifier = Modifier
+        modifier = (if (isFocusKit) Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(palette.card.copy(alpha = 0.6f))
             .border(1.dp, palette.line.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        else Modifier.fillMaxWidth().inkCard())
             .padding(18.dp)
     ) {
         Column(
@@ -1997,6 +2022,7 @@ private fun UnlockButtonWithHint(
     palette: com.focusguard.app.ui.theme.FocusColors.Palette,
     onClick: () -> Unit
 ) {
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -2012,11 +2038,11 @@ private fun UnlockButtonWithHint(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .then(if (isFocusKit) Modifier.height(50.dp) else Modifier),
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = accent,
-                contentColor = palette.bg
+                contentColor = if (isFocusKit) palette.bg else AppTheme.colors.onPrimary
             )
         ) {
             Text(
@@ -2038,6 +2064,7 @@ private fun FriendUnlockSection(
     onVerified: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val isFocusKit = LocalAppUiKit.current == AppUiKit.FOCUS
     var input by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var showHint by remember { mutableStateOf(false) }
@@ -2146,11 +2173,11 @@ private fun FriendUnlockSection(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .then(if (isFocusKit) Modifier.height(50.dp) else Modifier),
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.accent,
-                contentColor = palette.bg
+                contentColor = if (isFocusKit) palette.bg else AppTheme.colors.onPrimary
             )
         ) {
             Text("输入密码解锁", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

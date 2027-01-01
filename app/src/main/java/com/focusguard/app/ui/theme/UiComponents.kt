@@ -67,6 +67,8 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 /**
  * 全局背景抓取器。
@@ -104,13 +106,9 @@ fun Modifier.glassSurface(
     refractionHeight: Dp? = null,
     refractionAmount: Dp? = null
 ): Modifier {
-    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
-        val c = AppTheme.colors
-        return this
-            .clip(shape)
-            .background(tint)
-            .border(1.dp, c.outline.copy(alpha = 0.25f), shape)
-    }
+    // 非原生主题由组件库自己绘制卡片/表面；这里不再叠加一层旧描边和背景，
+    // 否则会与库卡片叠出双边框，也会把原生形状漏进库主题。
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) return this
     val a = AppearanceState.get(LocalContext.current)
     val backdrop = LocalAppBackdrop.current
     if (a.cardStyle != Appearance.CARD_LIQUID || backdrop == null) return this
@@ -384,12 +382,7 @@ fun Modifier.liquidPanel(
     shape: androidx.compose.ui.graphics.Shape,
     tint: Color = AppTheme.colors.surface
 ): Modifier {
-    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
-        return this
-            .clip(shape)
-            .background(tint)
-            .border(1.dp, AppTheme.colors.outline.copy(alpha = 0.28f), shape)
-    }
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) return this
     val a = AppearanceState.get(LocalContext.current)
     if (a.cardStyle != Appearance.CARD_LIQUID) return this
     val strength = a.cardBorder.coerceIn(0, 100) / 100f
@@ -509,10 +502,14 @@ internal fun liquidTuning(a: Appearance, isLight: Boolean = false): LiquidTuning
  * 卡片类容器统一改用这个函数，圆角就真的全局可调了。
  */
 @Composable
-fun appCardShape(): androidx.compose.ui.graphics.Shape =
-    androidx.compose.foundation.shape.RoundedCornerShape(
+fun appCardShape(): androidx.compose.ui.graphics.Shape = when (LocalAppUiKit.current) {
+    // 原生主题读“外观 → 圆角”；另外两套必须用自己的圆角，不能跟着原生设置变。
+    AppUiKit.FOCUS -> androidx.compose.foundation.shape.RoundedCornerShape(
         AppearanceState.get(androidx.compose.ui.platform.LocalContext.current).cardCorner.dp
     )
+    AppUiKit.MOCHI -> MochiTheme.shapes.large
+    AppUiKit.MIUIX -> androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+}
 
 @Composable
 fun Modifier.inkCard(
@@ -522,11 +519,16 @@ fun Modifier.inkCard(
 ): Modifier {
     val scheme = AppTheme.colors
     if (LocalAppUiKit.current != AppUiKit.FOCUS) {
-        val shape = RoundedCornerShape(corner ?: 14.dp)
+        val kit = LocalAppUiKit.current
+        val shape = RoundedCornerShape(
+            when (kit) {
+                AppUiKit.MOCHI -> 26.dp
+                else -> 16.dp
+            }
+        )
         return this
             .clip(shape)
-            .background(container ?: scheme.surfaceContainer)
-            .border(1.dp, borderColor ?: scheme.outline.copy(alpha = 0.32f), shape)
+            .background(container ?: if (kit == AppUiKit.MOCHI) MochiDefaults.groupedContainer() else scheme.surfaceContainer)
     }
     val a = AppearanceState.get(LocalContext.current)
     val shape = RoundedCornerShape(corner ?: a.cardCorner.dp)
@@ -717,7 +719,12 @@ fun AppBackground(
     surface: Color = AppTheme.colors.surface
 ) {
     if (LocalAppUiKit.current != AppUiKit.FOCUS) {
-        Box(modifier.fillMaxSize().background(base))
+        val kit = LocalAppUiKit.current
+        val pageBase = when (kit) {
+            AppUiKit.MOCHI -> MochiDefaults.groupedBackground()
+            else -> base
+        }
+        Box(modifier.fillMaxSize().background(pageBase))
         return
     }
     val context = LocalContext.current
@@ -888,8 +895,7 @@ fun ImageBackground(a: Appearance, base: Color) {
 @Composable
 fun animationsEnabled(): Boolean {
     val context = LocalContext.current
-    if (!AppearanceState.get(context).motion) return false
-    return remember(context) {
+    val systemEnabled = remember(context) {
         runCatching {
             android.provider.Settings.Global.getFloat(
                 context.contentResolver,
@@ -898,6 +904,9 @@ fun animationsEnabled(): Boolean {
             ) > 0f
         }.getOrDefault(true)
     }
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) return systemEnabled
+    if (!AppearanceState.get(context).motion) return false
+    return systemEnabled
 }
 
 /**
@@ -990,6 +999,12 @@ fun Modifier.pressScale(
 @Composable
 fun cardContainer(): Color {
     val scheme = AppTheme.colors
+    if (LocalAppUiKit.current != AppUiKit.FOCUS) {
+        return when (LocalAppUiKit.current) {
+            AppUiKit.MOCHI -> MochiDefaults.groupedContainer()
+            else -> scheme.surfaceContainer
+        }
+    }
     val a = AppearanceState.get(LocalContext.current)
     return when (a.cardStyle) {
         Appearance.CARD_SOLID -> scheme.surfaceVariant

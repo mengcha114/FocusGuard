@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.sp
 import com.focusguard.app.data.Settings
 import com.focusguard.app.token.TokenBudget
 import com.focusguard.app.ui.theme.glassSurface
+import top.yukonga.miuix.kmp.extra.SuperSwitch
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 
 @Composable
@@ -1740,6 +1743,47 @@ private fun TokenSavingToggle(
     enabled: Boolean = true,
     highlight: Boolean = false
 ) {
+    if (LocalAppUiKit.current == AppUiKit.MIUIX) {
+        SuperSwitch(
+            title = title,
+            summary = subtitle,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            startAction = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (highlight) AppTheme.colors.tertiary else AppTheme.colors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        )
+        return
+    }
+    if (LocalAppUiKit.current == AppUiKit.MOCHI) {
+        MochiListRow(
+            title = title,
+            subtitle = subtitle,
+            enabled = enabled,
+            leading = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (highlight) AppTheme.colors.tertiary else AppTheme.colors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailing = {
+                MochiSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled
+                )
+            }
+        )
+        return
+    }
     val contentAlpha = if (enabled) 1f else 0.35f
 
     Row(
@@ -1812,14 +1856,20 @@ private fun TokenStatChip(
 @Composable
 /** 设置分组标题（分隔不同类别，让设置页更清晰）。 */
 private fun SettingsGroupHeader(title: String) {
-    Spacer(Modifier.height(10.dp))
-    Text(
-        text = title,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = AppTheme.colors.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
-    )
+    when (LocalAppUiKit.current) {
+        AppUiKit.MIUIX -> top.yukonga.miuix.kmp.basic.SmallTitle(text = title)
+        AppUiKit.MOCHI -> ui.feice.mochi.list.MochiListSectionHeader(text = title)
+        AppUiKit.FOCUS -> {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = AppTheme.colors.primary,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
+            )
+        }
+    }
 }
 
 /**
@@ -1853,6 +1903,42 @@ fun SettingsSection(
     val glassOn = com.focusguard.app.ui.theme.isGlassActive()
     // 圆角跟随「外观 → 圆角」设置（之前写死 12dp，改了滑杆没反应）
     val cardShape = com.focusguard.app.ui.theme.appCardShape()
+    val toggleExpanded: () -> Unit = {
+        expanded = !expanded
+        uiPrefs.edit().putBoolean(prefKey, expanded).apply()
+    }
+    if (LocalAppUiKit.current == AppUiKit.MIUIX) {
+        // Miuix：分组卡片内用官方 SuperArrow 作为折叠行，箭头/行高/字体均来自库。
+        Card(modifier = Modifier.fillMaxWidth()) {
+            top.yukonga.miuix.kmp.extra.SuperArrow(
+                title = title,
+                summary = summary,
+                startAction = {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = AppTheme.colors.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                onClick = toggleExpanded
+            )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
+                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(tween(120))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+        return
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1881,10 +1967,7 @@ fun SettingsSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        expanded = !expanded
-                        uiPrefs.edit().putBoolean(prefKey, expanded).apply()
-                    }
+                    .clickable(onClick = toggleExpanded)
             ) {
                 Icon(
                     imageVector = icon,

@@ -3,6 +3,7 @@ package com.focusguard.app.ui.kit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,6 +31,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.basic.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.MochiSurfaceDefaults
+import ui.feice.mochi.list.MochiListCard
 
 @Immutable
 data class AppCardColors(
@@ -104,31 +106,19 @@ fun Card(
         }
 
         AppUiKit.MOCHI -> {
-            val mShape = shape ?: MochiSurfaceDefaults.shape()
-            val mColor = MochiSurfaceDefaults.color()
-            val finalContainer = if (colors?.containerColor != null && colors.containerColor != Color.Unspecified) colors.containerColor else mColor
-            val finalContent = if (colors?.contentColor != null && colors.contentColor != Color.Unspecified) colors.contentColor
-            else MochiSurfaceDefaults.contentColor(finalContainer)
+            // 通用 Card 在 Mochi 下必须是真正的 Mochi 列表卡（26dp 连续圆角、
+            // 分组底色），不能再拿 MochiSurface + 调用方旧形状/描边冒充。
             var m = modifier
-            if (border != null) m = m.border(border, mShape)
-            MochiSurface(
-                modifier = m, shape = mShape, color = finalContainer,
-                contentColor = finalContent, onClick = onClick
-            ) {
+            if (onClick != null) m = m.clickable(onClick = onClick)
+            MochiListCard(modifier = m) {
                 Column(content = content)
             }
         }
 
         AppUiKit.MIUIX -> {
-            val mColors = if (colors?.containerColor != null && colors.containerColor != Color.Unspecified) {
-                MiuixCardColors(color = container, contentColor = contentColor)
-            } else {
-                MiuixCardDefaults.defaultColors()
-            }
-            val mShape = shape ?: RoundedCornerShape(16.dp)
-            val m = if (border != null) modifier.border(border, mShape) else modifier
+            // Miuix 卡片自己管理 16dp 圆角和底色；不再接受旧的 shape/border/透明玻璃参数。
             MiuixCard(
-                modifier = m, colors = mColors,
+                modifier = modifier, colors = MiuixCardDefaults.defaultColors(),
                 onClick = onClick, content = content
             )
         }
@@ -172,9 +162,8 @@ fun Surface(
             val mShape = shape ?: MochiSurfaceDefaults.shape()
             val mColor = color.appOrElse(MochiSurfaceDefaults.color())
             val mContent = contentColor.appOrElse(MochiSurfaceDefaults.contentColor(mColor))
-            val m = if (border != null) modifier.border(border, mShape) else modifier
             MochiSurface(
-                modifier = m, shape = mShape, color = mColor,
+                modifier = modifier, shape = mShape, color = mColor,
                 contentColor = mContent, onClick = onClick
             ) { Box { content() } }
         }
@@ -186,13 +175,13 @@ fun Surface(
             if (onClick != null) {
                 MiuixSurface(
                     onClick = onClick, modifier = modifier, shape = mShape, color = mColor,
-                    contentColor = mContent, border = border, shadowElevation = shadowElevation,
+                    contentColor = mContent, border = null, shadowElevation = shadowElevation,
                     content = content
                 )
             } else {
                 MiuixSurface(
                     modifier = modifier, shape = mShape, color = mColor,
-                    contentColor = mContent, border = border, shadowElevation = shadowElevation,
+                    contentColor = mContent, border = null, shadowElevation = shadowElevation,
                     content = content
                 )
             }

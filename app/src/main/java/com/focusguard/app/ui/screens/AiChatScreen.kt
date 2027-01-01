@@ -151,79 +151,112 @@ fun AiChatScreen() {
     ) {
         Spacer(Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (tab == 0) "AI 对话" else "检测日志",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AppTheme.colors.onBackground
-                )
-                if (tab == 0) {
+        if (AppUiState.kit == AppUiKit.FOCUS) {
+            // 原生主题保持原来的标题 + 图标 Tab 并排布局。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "与 AI 聊天 · 检测提醒也会出现在这里",
-                        fontSize = 11.sp,
-                        color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
+                        text = if (tab == 0) "AI 对话" else "检测日志",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppTheme.colors.onBackground
+                    )
+                    if (tab == 0) {
+                        Text(
+                            text = "与 AI 聊天 · 检测提醒也会出现在这里",
+                            fontSize = 11.sp,
+                            color = AppTheme.colors.onBackground.copy(alpha = 0.4f)
+                        )
+                    }
+                }
+                if (tab == 0 && messages.isNotEmpty()) {
+                    TextButton(onClick = {
+                        chatHistory.clear()
+                        messages = emptyList()
+                    }) {
+                        Text("清空", color = AppTheme.colors.error, fontSize = 12.sp)
+                    }
+                }
+                TabRow(
+                    selectedTabIndex = tab,
+                    modifier = Modifier.width(150.dp),
+                    containerColor = Color.Transparent,
+                    contentColor = AppTheme.colors.primary
+                ) {
+                    Tab(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Chat,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text("对话", fontSize = 13.sp, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    )
+                    Tab(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.List,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text("日志", fontSize = 13.sp, maxLines = 1, softWrap = false)
+                            }
+                        }
                     )
                 }
             }
-            if (tab == 0 && messages.isNotEmpty()) {
-                TextButton(onClick = {
-                    chatHistory.clear()
-                    messages = emptyList()
-                }) {
-                    Text("清空", color = AppTheme.colors.error, fontSize = 12.sp)
+        } else {
+            // Mochi/Miuix：标题独占一行，Tab 另起一行占满整宽。
+            // Miuix 的 TabRow 会填满父宽度，放进旧 Row 会把标题压成竖排。
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (tab == 0) "AI 对话" else "检测日志",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppTheme.colors.onBackground
+                        )
+                        if (tab == 0) {
+                            Text(
+                                text = "与 AI 聊天 · 检测提醒也会出现在这里",
+                                fontSize = 12.sp,
+                                color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                    if (tab == 0 && messages.isNotEmpty()) {
+                        TextButton(onClick = {
+                            chatHistory.clear()
+                            messages = emptyList()
+                        }) {
+                            Text("清空", color = AppTheme.colors.error, fontSize = 12.sp)
+                        }
+                    }
                 }
-            }
-            // Tab 切换：固定宽度，避免标题挤占空间后中文标签被压成竖排
-                        if (AppUiState.kit == AppUiKit.FOCUS) {
-TabRow(
-                selectedTabIndex = tab,
-                modifier = Modifier.width(150.dp),
-                containerColor = Color.Transparent,
-                contentColor = AppTheme.colors.primary
-            ) {
-                Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Chat,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("对话", fontSize = 13.sp, maxLines = 1, softWrap = false)
-                        }
-                    }
-                )
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.List,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("日志", fontSize = 13.sp, maxLines = 1, softWrap = false)
-                        }
-                    }
-                )
-            }
-            } else {
+                Spacer(Modifier.height(10.dp))
                 KitTabRow(
-                    labels = listOf("对话", "日志"),
+                    labels = listOf("对话", "检测日志"),
                     selectedIndex = tab,
                     onSelect = { selectedIndex -> tab = selectedIndex },
-                    modifier = Modifier.width(150.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

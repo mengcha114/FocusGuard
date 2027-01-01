@@ -1,25 +1,15 @@
 package com.focusguard.app.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,203 +19,255 @@ import com.focusguard.app.ui.kit.AppUiKit
 import com.focusguard.app.ui.kit.AppUiState
 import com.focusguard.app.ui.kit.FilterChip
 import com.focusguard.app.ui.kit.HorizontalDivider
-import com.focusguard.app.ui.kit.Switch
 import com.focusguard.app.ui.kit.Text
-import com.focusguard.app.ui.theme.FocusColors
+import com.focusguard.app.ui.kit.UI_KIT_SWITCH_VISIBLE
+import kotlinx.collections.immutable.toPersistentList
+import top.yukonga.miuix.kmp.basic.SpinnerEntry
+import top.yukonga.miuix.kmp.extra.SuperSpinner
+import top.yukonga.miuix.kmp.extra.SuperSwitch
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListPickerRow
+import ui.feice.mochi.list.MochiListRow
+
+private val KitOptions = listOf("原生", "Mochi", "Miuix")
+private val AppearanceLabels = listOf("跟随系统", "浅色", "深色")
+private val MochiLookKeys = listOf("mochi", "material", "ios", "nothing")
+private val MochiLookLabels = listOf("Mochi", "Material 3", "iOS", "Nothing")
+private val MochiGlassKeys = listOf("follow", "off", "regular", "thick", "frosted")
+private val MochiGlassLabels = listOf("跟随风格", "关闭", "标准", "加厚", "磨砂")
+private val MochiListKeys = listOf("follow", "grouped", "separate")
+private val MochiListLabels = listOf("跟随风格", "分组", "分开")
+private val MochiControlKeys = listOf("follow", "mochi", "material")
+private val MochiControlLabels = listOf("跟随风格", "Mochi", "Material 3")
+private val MiuixPaletteStyles = listOf(
+    "TonalSpot", "Neutral", "Vibrant", "Expressive", "Rainbow",
+    "FruitSalad", "Monochrome", "Fidelity", "Content"
+)
+private val MiuixSpecs = listOf("Spec2021", "Spec2025")
+
+/** 组件库自己的主题色候选；不复用原生外观色板，避免两套设置互相影响。 */
+private data class SeedOption(val label: String, val seed: Int)
+
+private val SeedColors = listOf(
+    "琥珀" to 0xFFE2A65D.toInt(),
+    "橙色" to 0xFFFF8A5C.toInt(),
+    "红色" to 0xFFE5484D.toInt(),
+    "粉色" to 0xFFF29BB8.toInt(),
+    "紫色" to 0xFFA78BFA.toInt(),
+    "蓝色" to 0xFF6CB4FF.toInt(),
+    "青色" to 0xFF5EEAD4.toInt(),
+    "绿色" to 0xFF9BB894.toInt(),
+    "黄色" to 0xFFFFD166.toInt(),
+    "灰色" to 0xFFB0B7C3.toInt()
+)
+
+private fun seedOptions(followLabel: String): List<SeedOption> =
+    listOf(SeedOption(followLabel, 0)) + SeedColors.map { SeedOption(it.first, it.second) }
+
+private fun appearanceIndex(value: Int): Int = when (value) {
+    2 -> 1
+    1 -> 2
+    else -> 0
+}
+
+private fun appearanceValue(index: Int): Int = when (index) {
+    1 -> 2
+    2 -> 1
+    else -> 0
+}
 
 /** 界面组件库选择 + 该库专属的主题设置；三套设置独立保存。 */
 @Composable
 fun ThemeCenter() {
     val context = LocalContext.current
     AppUiState.ensureLoaded(context)
+    when (AppUiState.kit) {
+        AppUiKit.FOCUS -> FocusThemeCenter(context)
+        AppUiKit.MOCHI -> MochiThemeCenter(context)
+        AppUiKit.MIUIX -> MiuixThemeCenter(context)
+    }
+}
+
+/** 原生主题沿用原来的组件库选择 + 原生外观面板。 */
+@Composable
+private fun FocusThemeCenter(context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (com.focusguard.app.ui.kit.UI_KIT_SWITCH_VISIBLE) {
+        if (UI_KIT_SWITCH_VISIBLE) {
             ChoiceRow(
                 title = "界面组件库",
-                options = listOf("原生" to (AppUiState.kit == AppUiKit.FOCUS),
-                    "Mochi" to (AppUiState.kit == AppUiKit.MOCHI),
-                    "Miuix" to (AppUiState.kit == AppUiKit.MIUIX)),
+                options = KitOptions.mapIndexed { index, label ->
+                    label to (AppUiState.kit.ordinal == index)
+                },
                 onSelect = { index ->
-                    AppUiState.setKit(
-                        context,
-                        when (index) {
-                            1 -> AppUiKit.MOCHI
-                            2 -> AppUiKit.MIUIX
-                            else -> AppUiKit.FOCUS
-                        }
-                    )
+                    AppUiState.setKit(context, AppUiKit.entries.getOrElse(index) { AppUiKit.FOCUS })
                 }
             )
             Text(
                 "切换立即生效；三套组件库的主题设置分别保存，互不覆盖。",
-                fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.75f)
+                fontSize = 11.sp,
+                color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.75f)
             )
             HorizontalDivider(color = AppTheme.colors.outline.copy(alpha = 0.25f))
         }
-        when (AppUiState.kit) {
-            AppUiKit.FOCUS -> FocusThemeOptions()
-            AppUiKit.MOCHI -> MochiThemeOptions()
-            AppUiKit.MIUIX -> MiuixThemeOptions()
-        }
+        FocusThemeOptions()
     }
 }
 
 @Composable
-private fun MochiThemeOptions() {
-    val context = LocalContext.current
-    ChoiceRow(
-        title = "外观",
-        options = listOf(
-            "跟随系统" to (AppUiState.mochiAppearance == 0),
-            "浅色" to (AppUiState.mochiAppearance == 2),
-            "深色" to (AppUiState.mochiAppearance == 1)
-        ),
-        onSelect = { index ->
-            atAppearance(index, 0, 2, 1)?.let { AppUiState.updateMochi(context, appearance = it) }
-        }
-    )
-    ChoiceRow(
-        title = "外观风格",
-        options = listOf(
-            "Mochi" to (AppUiState.mochiLook == "mochi"),
-            "Material 3" to (AppUiState.mochiLook == "material"),
-            "iOS" to (AppUiState.mochiLook == "ios"),
-            "Nothing" to (AppUiState.mochiLook == "nothing")
-        ),
-        onSelect = { index ->
-            AppUiState.updateMochi(
-                context,
-                look = listOf("mochi", "material", "ios", "nothing")[index]
+private fun MochiThemeCenter(context: Context) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (UI_KIT_SWITCH_VISIBLE) {
+            MochiListPickerRow(
+                title = "界面组件库",
+                options = KitOptions.toPersistentList(),
+                selectedIndex = AppUiState.kit.ordinal,
+                onSelect = { index ->
+                    AppUiState.setKit(context, AppUiKit.entries.getOrElse(index) { AppUiKit.FOCUS })
+                }
             )
-        }
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label("配色")
-        ColorSeedRow(
-            selected = AppUiState.mochiSeed,
-            followLabel = "跟随外观风格",
-            onSelect = { seed -> AppUiState.updateMochi(context, seed = seed) }
-        )
-    }
-    ChoiceRow(
-        title = "液态玻璃",
-        options = listOf(
-            "跟随风格" to (AppUiState.mochiGlass == "follow"),
-            "关闭" to (AppUiState.mochiGlass == "off"),
-            "标准" to (AppUiState.mochiGlass == "regular"),
-            "加厚" to (AppUiState.mochiGlass == "thick"),
-            "磨砂" to (AppUiState.mochiGlass == "frosted")
-        ),
-        onSelect = { index ->
-            AppUiState.updateMochi(
-                context,
-                glass = listOf("follow", "off", "regular", "thick", "frosted")[index]
-            )
-        }
-    )
-    ChoiceRow(
-        title = "列表样式",
-        options = listOf(
-            "跟随风格" to (AppUiState.mochiList == "follow"),
-            "分组" to (AppUiState.mochiList == "grouped"),
-            "分开" to (AppUiState.mochiList == "separate")
-        ),
-        onSelect = { index ->
-            AppUiState.updateMochi(
-                context,
-                list = listOf("follow", "grouped", "separate")[index]
-            )
-        }
-    )
-    ChoiceRow(
-        title = "控件风格",
-        options = listOf(
-            "跟随风格" to (AppUiState.mochiControls == "follow"),
-            "Mochi" to (AppUiState.mochiControls == "mochi"),
-            "Material 3" to (AppUiState.mochiControls == "material")
-        ),
-        onSelect = { index ->
-            AppUiState.updateMochi(
-                context,
-                controls = listOf("follow", "mochi", "material")[index]
-            )
-        }
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Label("纯黑暗色")
-        Switch(
-            checked = AppUiState.mochiPureBlack,
-            onCheckedChange = { AppUiState.updateMochi(context, pureBlack = it) }
-        )
-    }
-}
-
-@Composable
-private fun MiuixThemeOptions() {
-    val context = LocalContext.current
-    ChoiceRow(
-        title = "外观",
-        options = listOf(
-            "跟随系统" to (AppUiState.miuixAppearance == 0),
-            "浅色" to (AppUiState.miuixAppearance == 2),
-            "深色" to (AppUiState.miuixAppearance == 1)
-        ),
-        onSelect = { index ->
-            atAppearance(index, 0, 2, 1)?.let { AppUiState.updateMiuix(context, appearance = it) }
-        }
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column {
-            Label("Monet 动态取色")
             Text(
-                "开启后从系统壁纸或自定义主题色取色",
-                fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f)
+                "切换立即生效；三套组件库的主题设置分别保存，互不覆盖。",
+                fontSize = 11.sp,
+                color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
-        Switch(
-            checked = AppUiState.miuixMonet,
-            onCheckedChange = { AppUiState.updateMiuix(context, monet = it) }
-        )
-    }
-    if (AppUiState.miuixMonet) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("主题色")
-            ColorSeedRow(
-                selected = AppUiState.miuixSeed,
-                followLabel = "跟随系统壁纸",
-                onSelect = { seed -> AppUiState.updateMiuix(context, seed = seed) }
-            )
-        }
-        ChoiceRow(
-            title = "配色风格",
-            options = MiuixPaletteStyles.map { it to (AppUiState.miuixPalette == it) },
-            onSelect = { index -> AppUiState.updateMiuix(context, palette = MiuixPaletteStyles[index]) }
-        )
-        ChoiceRow(
-            title = "颜色规格",
-            options = listOf(
-                "Spec2021" to (AppUiState.miuixSpec == "Spec2021"),
-                "Spec2025" to (AppUiState.miuixSpec == "Spec2025")
-            ),
+        MochiListPickerRow(
+            title = "外观",
+            options = AppearanceLabels.toPersistentList(),
+            selectedIndex = appearanceIndex(AppUiState.mochiAppearance),
             onSelect = { index ->
-                AppUiState.updateMiuix(context, spec = if (index == 0) "Spec2021" else "Spec2025")
+                AppUiState.updateMochi(context, appearance = appearanceValue(index))
+            }
+        )
+        MochiListPickerRow(
+            title = "外观风格",
+            options = MochiLookLabels.toPersistentList(),
+            selectedIndex = MochiLookKeys.indexOf(AppUiState.mochiLook).coerceAtLeast(0),
+            onSelect = { index ->
+                AppUiState.updateMochi(context, look = MochiLookKeys.getOrElse(index) { "mochi" })
+            }
+        )
+        MochiListPickerRow(
+            title = "配色",
+            options = seedOptions("跟随外观风格").map { it.label }.toPersistentList(),
+            selectedIndex = seedOptions("跟随外观风格").indexOfFirst { it.seed == AppUiState.mochiSeed }.coerceAtLeast(0),
+            onSelect = { index ->
+                AppUiState.updateMochi(
+                    context,
+                    seed = seedOptions("跟随外观风格").getOrElse(index) { SeedOption("", 0) }.seed
+                )
+            }
+        )
+        MochiListPickerRow(
+            title = "液态玻璃",
+            options = MochiGlassLabels.toPersistentList(),
+            selectedIndex = MochiGlassKeys.indexOf(AppUiState.mochiGlass).coerceAtLeast(0),
+            onSelect = { index ->
+                AppUiState.updateMochi(context, glass = MochiGlassKeys.getOrElse(index) { "follow" })
+            }
+        )
+        MochiListPickerRow(
+            title = "列表样式",
+            options = MochiListLabels.toPersistentList(),
+            selectedIndex = MochiListKeys.indexOf(AppUiState.mochiList).coerceAtLeast(0),
+            onSelect = { index ->
+                AppUiState.updateMochi(context, list = MochiListKeys.getOrElse(index) { "follow" })
+            }
+        )
+        MochiListPickerRow(
+            title = "控件风格",
+            options = MochiControlLabels.toPersistentList(),
+            selectedIndex = MochiControlKeys.indexOf(AppUiState.mochiControls).coerceAtLeast(0),
+            onSelect = { index ->
+                AppUiState.updateMochi(context, controls = MochiControlKeys.getOrElse(index) { "follow" })
+            }
+        )
+        MochiListRow(
+            title = "纯黑暗色",
+            subtitle = "开启后使用纯黑背景",
+            trailing = {
+                MochiSwitch(
+                    checked = AppUiState.mochiPureBlack,
+                    onCheckedChange = { AppUiState.updateMochi(context, pureBlack = it) }
+                )
             }
         )
     }
 }
 
-private val MiuixPaletteStyles = listOf(
-    "TonalSpot", "Neutral", "Vibrant", "Expressive", "Rainbow",
-    "FruitSalad", "Monochrome", "Fidelity", "Content"
-)
+@Composable
+private fun MiuixThemeCenter(context: Context) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (UI_KIT_SWITCH_VISIBLE) {
+            SuperSpinner(
+                title = "界面组件库",
+                items = KitOptions.map { SpinnerEntry(title = it) },
+                selectedIndex = AppUiState.kit.ordinal,
+                onSelectedIndexChange = { index ->
+                    AppUiState.setKit(context, AppUiKit.entries.getOrElse(index) { AppUiKit.FOCUS })
+                },
+                renderInRootScaffold = false
+            )
+            Text(
+                "切换立即生效；三套组件库的主题设置分别保存，互不覆盖。",
+                fontSize = 11.sp,
+                color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+        SuperSpinner(
+            title = "外观",
+            items = AppearanceLabels.map { SpinnerEntry(title = it) },
+            selectedIndex = appearanceIndex(AppUiState.miuixAppearance),
+            onSelectedIndexChange = { index ->
+                AppUiState.updateMiuix(context, appearance = appearanceValue(index))
+            },
+            renderInRootScaffold = false
+        )
+        SuperSwitch(
+            title = "Monet 动态取色",
+            summary = "开启后从系统壁纸或自定义主题色取色",
+            checked = AppUiState.miuixMonet,
+            onCheckedChange = { AppUiState.updateMiuix(context, monet = it) }
+        )
+        if (AppUiState.miuixMonet) {
+            SuperSpinner(
+                title = "主题色",
+                items = seedOptions("跟随系统壁纸").map { SpinnerEntry(title = it.label) },
+                selectedIndex = seedOptions("跟随系统壁纸").indexOfFirst { it.seed == AppUiState.miuixSeed }.coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    AppUiState.updateMiuix(
+                        context,
+                        seed = seedOptions("跟随系统壁纸").getOrElse(index) { SeedOption("", 0) }.seed
+                    )
+                },
+                renderInRootScaffold = false
+            )
+            SuperSpinner(
+                title = "配色风格",
+                items = MiuixPaletteStyles.map { SpinnerEntry(title = it) },
+                selectedIndex = MiuixPaletteStyles.indexOf(AppUiState.miuixPalette).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    AppUiState.updateMiuix(
+                        context,
+                        palette = MiuixPaletteStyles.getOrElse(index) { "TonalSpot" }
+                    )
+                },
+                renderInRootScaffold = false
+            )
+            SuperSpinner(
+                title = "颜色规格",
+                items = MiuixSpecs.map { SpinnerEntry(title = it) },
+                selectedIndex = MiuixSpecs.indexOf(AppUiState.miuixSpec).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    AppUiState.updateMiuix(context, spec = MiuixSpecs.getOrElse(index) { "Spec2021" })
+                },
+                renderInRootScaffold = false
+            )
+        }
+    }
+}
 
 @Composable
 private fun Label(text: String) {
@@ -254,42 +296,4 @@ private fun ChoiceRow(title: String, options: List<Pair<String, Boolean>>, onSel
             }
         }
     }
-}
-
-@Composable
-private fun ColorSeedRow(selected: Int, followLabel: String, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        FilterChip(
-            selected = selected == 0,
-            onClick = { onSelect(0) },
-            label = { Text(followLabel, fontSize = 12.sp) }
-        )
-        FocusColors.accentSwatches.forEach { color ->
-            val argb = color.toArgb()
-            val isSelected = selected == argb
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(color)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) AppTheme.colors.primary else AppTheme.colors.outline.copy(alpha = 0.5f),
-                        shape = CircleShape
-                    )
-                    .clickable { onSelect(argb) }
-            )
-        }
-    }
-}
-
-private fun atAppearance(index: Int, system: Int, light: Int, dark: Int): Int? = when (index) {
-    0 -> system
-    1 -> light
-    2 -> dark
-    else -> null
 }

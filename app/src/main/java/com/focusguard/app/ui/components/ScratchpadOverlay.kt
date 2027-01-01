@@ -350,7 +350,8 @@ fun ScratchpadOverlay(
         // 草稿纸自身的玻璃图层：记录纸面与笔迹，供顶栏/底栏浮层做真实折射
         val scratchBackdrop = rememberLayerBackdrop()
         val appCtx = LocalContext.current
-        val liquidOn = com.focusguard.app.ui.theme.AppearanceState.get(appCtx).cardStyle ==
+        val liquidOn = com.focusguard.app.ui.kit.LocalAppUiKit.current == com.focusguard.app.ui.kit.AppUiKit.FOCUS &&
+            com.focusguard.app.ui.theme.AppearanceState.get(appCtx).cardStyle ==
             com.focusguard.app.ui.theme.Appearance.CARD_LIQUID
         // 画布缩放与平移（双指捏合缩放 / 双指拖动平移）
         var zoom by remember { mutableFloatStateOf(1f) }
