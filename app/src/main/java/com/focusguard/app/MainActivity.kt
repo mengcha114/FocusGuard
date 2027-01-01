@@ -508,10 +508,7 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
-            FocusGuardTheme(
-                themeMode = com.focusguard.app.ui.theme.ThemeState.mode,
-                accentOverride = com.focusguard.app.ui.theme.ThemeState.accent
-            ) {
+            com.focusguard.app.ui.kit.AppThemeRoot {
                 val navController = rememberNavController()
                 // permissionRefreshTick 变化时重新计算 allGranted
                 val refreshTick = permissionRefreshTick

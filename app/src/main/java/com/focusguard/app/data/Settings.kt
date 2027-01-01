@@ -15,6 +15,20 @@ class Settings(context: Context) {
         private const val KEY_AI_CUSTOM_PROMPT = "ai_custom_prompt"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_CUSTOM_ACCENT = "custom_accent"
+        // 界面组件库（focus / mochi / miuix）及各库独立的主题设置
+        private const val KEY_UI_KIT = "ui_kit"
+        private const val KEY_MOCHI_APPEARANCE = "mochi_appearance"
+        private const val KEY_MOCHI_LOOK = "mochi_look"
+        private const val KEY_MOCHI_SEED = "mochi_seed"
+        private const val KEY_MOCHI_GLASS = "mochi_glass"
+        private const val KEY_MOCHI_LIST = "mochi_list"
+        private const val KEY_MOCHI_CONTROLS = "mochi_controls"
+        private const val KEY_MOCHI_PURE_BLACK = "mochi_pure_black"
+        private const val KEY_MIUIX_APPEARANCE = "miuix_appearance"
+        private const val KEY_MIUIX_MONET = "miuix_monet"
+        private const val KEY_MIUIX_SEED = "miuix_seed"
+        private const val KEY_MIUIX_PALETTE = "miuix_palette"
+        private const val KEY_MIUIX_SPEC = "miuix_spec"
         private const val KEY_API_FORMAT = "api_format"
         
         // Detection settings
@@ -312,6 +326,68 @@ gacha
     var customAccent: Int
         get() = prefs.getInt(KEY_CUSTOM_ACCENT, 0)
         set(value) = prefs.edit().putInt(KEY_CUSTOM_ACCENT, value).apply()
+
+    // ── 界面组件库（独立保存各库主题设置，切库不互相覆盖）────────
+    /** focus（原生，默认）/ mochi / miuix */
+    var uiKit: String
+        get() = prefs.getString(KEY_UI_KIT, "focus") ?: "focus"
+        set(value) = prefs.edit().putString(KEY_UI_KIT, value).apply()
+
+    /** 0=跟随系统，1=深色，2=浅色 */
+    var mochiAppearance: Int
+        get() = prefs.getInt(KEY_MOCHI_APPEARANCE, 0)
+        set(value) = prefs.edit().putInt(KEY_MOCHI_APPEARANCE, value).apply()
+
+    /** mochi / material / ios / nothing */
+    var mochiLook: String
+        get() = prefs.getString(KEY_MOCHI_LOOK, "mochi") ?: "mochi"
+        set(value) = prefs.edit().putString(KEY_MOCHI_LOOK, value).apply()
+
+    /** 0=跟随外观风格；其他为自定义种子色 ARGB */
+    var mochiSeed: Int
+        get() = prefs.getInt(KEY_MOCHI_SEED, 0)
+        set(value) = prefs.edit().putInt(KEY_MOCHI_SEED, value).apply()
+
+    /** follow / off / regular / thick / frosted */
+    var mochiGlass: String
+        get() = prefs.getString(KEY_MOCHI_GLASS, "follow") ?: "follow"
+        set(value) = prefs.edit().putString(KEY_MOCHI_GLASS, value).apply()
+
+    /** follow / grouped / separate */
+    var mochiList: String
+        get() = prefs.getString(KEY_MOCHI_LIST, "follow") ?: "follow"
+        set(value) = prefs.edit().putString(KEY_MOCHI_LIST, value).apply()
+
+    /** follow / mochi / material */
+    var mochiControls: String
+        get() = prefs.getString(KEY_MOCHI_CONTROLS, "follow") ?: "follow"
+        set(value) = prefs.edit().putString(KEY_MOCHI_CONTROLS, value).apply()
+
+    var mochiPureBlack: Boolean
+        get() = prefs.getBoolean(KEY_MOCHI_PURE_BLACK, false)
+        set(value) = prefs.edit().putBoolean(KEY_MOCHI_PURE_BLACK, value).apply()
+
+    /** 0=跟随系统，1=深色，2=浅色 */
+    var miuixAppearance: Int
+        get() = prefs.getInt(KEY_MIUIX_APPEARANCE, 0)
+        set(value) = prefs.edit().putInt(KEY_MIUIX_APPEARANCE, value).apply()
+
+    var miuixMonet: Boolean
+        get() = prefs.getBoolean(KEY_MIUIX_MONET, false)
+        set(value) = prefs.edit().putBoolean(KEY_MIUIX_MONET, value).apply()
+
+    /** 0=跟随系统壁纸；其他为自定义种子色 ARGB */
+    var miuixSeed: Int
+        get() = prefs.getInt(KEY_MIUIX_SEED, 0)
+        set(value) = prefs.edit().putInt(KEY_MIUIX_SEED, value).apply()
+
+    var miuixPalette: String
+        get() = prefs.getString(KEY_MIUIX_PALETTE, "TonalSpot") ?: "TonalSpot"
+        set(value) = prefs.edit().putString(KEY_MIUIX_PALETTE, value).apply()
+
+    var miuixSpec: String
+        get() = prefs.getString(KEY_MIUIX_SPEC, "Spec2021") ?: "Spec2021"
+        set(value) = prefs.edit().putString(KEY_MIUIX_SPEC, value).apply()
 
 
 
