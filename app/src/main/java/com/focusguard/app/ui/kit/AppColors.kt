@@ -100,7 +100,9 @@ internal fun MiuixColors.toAppColors(): AppColors = AppColors(
     secondaryContainer = secondaryContainer, onSecondaryContainer = onSecondaryContainer,
     tertiary = tertiaryContainer, onTertiary = onTertiaryContainer,
     tertiaryContainer = tertiaryContainer, onTertiaryContainer = onTertiaryContainer,
-    background = background, onBackground = onBackground,
+    // Miuix 的 background 是纯白，surface 才是页面灰底；卡片用 surfaceContainer（白）。
+    // 页面用 background 会和白卡融在一起，所以这里把 background 映射到库的 surface。
+    background = surface, onBackground = onSurface,
     surface = surface, onSurface = onSurface,
     surfaceVariant = surfaceVariant, onSurfaceVariant = onSurfaceVariantSummary,
     outline = outline, outlineVariant = dividerLine,
@@ -111,7 +113,7 @@ internal fun MiuixColors.toAppColors(): AppColors = AppColors(
     surfaceContainer = surfaceContainer,
     surfaceContainerHigh = surfaceContainerHigh,
     surfaceContainerHighest = surfaceContainerHighest,
-    isLight = background.luminance() > 0.5f,
+    isLight = surface.luminance() > 0.5f,
 )
 
 /** 用所选库的颜色生成一个 Material3 scheme，供尚未替换的 Material3 控件兜底。 */
