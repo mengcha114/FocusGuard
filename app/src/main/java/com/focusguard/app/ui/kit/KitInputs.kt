@@ -16,6 +16,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip as M3FilterChip
 import androidx.compose.material3.FilterChipDefaults as M3FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator as M3LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults as MiuixProgressDefaults
+import ui.feice.mochi.basic.MochiActivityIndicator
+import ui.feice.mochi.basic.MochiProgressBar
 import androidx.compose.material3.LocalTextStyle as M3LocalTextStyle
 import androidx.compose.material3.OutlinedTextField as M3OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults as M3OutlinedTextFieldDefaults
@@ -179,11 +184,28 @@ fun CircularProgressIndicator(
     color: Color = Color.Unspecified,
     strokeWidth: Dp = 4.dp,
 ) {
-    M3CircularProgressIndicator(
-        modifier = modifier,
-        color = color.appOrElse(AppTheme.colors.primary),
-        strokeWidth = strokeWidth
-    )
+    val resolvedColor = color.appOrElse(AppTheme.colors.primary)
+    when (LocalAppUiKit.current) {
+        AppUiKit.FOCUS -> M3CircularProgressIndicator(
+            modifier = modifier,
+            color = resolvedColor,
+            strokeWidth = strokeWidth
+        )
+        AppUiKit.MOCHI -> MochiActivityIndicator(
+            modifier = modifier,
+            size = 24.dp,
+            color = resolvedColor
+        )
+        AppUiKit.MIUIX -> MiuixCircularProgressIndicator(
+            modifier = modifier,
+            progress = null,
+            colors = MiuixProgressDefaults.progressIndicatorColors(
+                foregroundColor = resolvedColor,
+                backgroundColor = Color.Transparent
+            ),
+            strokeWidth = strokeWidth
+        )
+    }
 }
 
 @Composable
@@ -193,12 +215,30 @@ fun LinearProgressIndicator(
     color: Color = Color.Unspecified,
     trackColor: Color = Color.Unspecified,
 ) {
-    M3LinearProgressIndicator(
-        progress = progress,
-        modifier = modifier,
-        color = color.appOrElse(AppTheme.colors.primary),
-        trackColor = trackColor.appOrElse(AppTheme.colors.onBackground.copy(alpha = 0.08f))
-    )
+    val resolvedColor = color.appOrElse(AppTheme.colors.primary)
+    val resolvedTrack = trackColor.appOrElse(AppTheme.colors.onBackground.copy(alpha = 0.08f))
+    when (LocalAppUiKit.current) {
+        AppUiKit.FOCUS -> M3LinearProgressIndicator(
+            progress = progress,
+            modifier = modifier,
+            color = resolvedColor,
+            trackColor = resolvedTrack
+        )
+        AppUiKit.MOCHI -> MochiProgressBar(
+            progress = progress(),
+            modifier = modifier,
+            color = resolvedColor,
+            trackColor = resolvedTrack
+        )
+        AppUiKit.MIUIX -> MiuixLinearProgressIndicator(
+            modifier = modifier,
+            progress = progress(),
+            colors = MiuixProgressDefaults.progressIndicatorColors(
+                foregroundColor = resolvedColor,
+                backgroundColor = resolvedTrack
+            )
+        )
+    }
 }
 
 object OutlinedTextFieldDefaults {

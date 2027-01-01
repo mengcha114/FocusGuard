@@ -36,7 +36,9 @@ fun KitBottomBar(tabs: List<AppTab>, currentRoute: String?, onSelect: (String) -
 
         AppUiKit.MIUIX -> {
             val selected = tabs.indexOfFirst { it.route == (currentRoute ?: tabs.first().route) }
-            MiuixNavigationBar {
+            MiuixNavigationBar(
+                color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainer
+            ) {
                 tabs.forEachIndexed { index, tab ->
                     MiuixNavigationBarItem(
                         selected = index == selected,
