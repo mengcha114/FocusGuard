@@ -124,7 +124,7 @@ fun LockHardeningCard() {
         var hideRecents by remember { mutableStateOf(settings.hideFromRecents) }
         SwitchRow(
             title = "隐藏最近任务",
-            hint = "默认关闭：保留最近任务卡片，方便在系统里锁定卡片防止被一键清理；开启后离开应用即从最近任务移除",
+            hint = "默认开启：离开应用/守护时从最近任务移除，防止被划掉强杀；关闭可保留卡片用于手动锁定",
             checked = hideRecents,
             enabled = true
         ) { value ->

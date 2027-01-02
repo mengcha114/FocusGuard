@@ -1162,6 +1162,15 @@ class MainActivity : ComponentActivity() {
                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
+            "notification_listener" -> {
+                runCatching {
+                    settingsPageLauncher.launch(
+                        Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                    )
+                }.onFailure {
+                    Toast.makeText(this, "请到系统设置 → 通知使用权里开启专注卫士", Toast.LENGTH_LONG).show()
+                }
+            }
             "accessibility" -> {
                 val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 settingsPageLauncher.launch(intent)
@@ -1569,6 +1578,18 @@ class MainActivity : ComponentActivity() {
             runCatching { finishAndRemoveTask() }
         }
         super.onDestroy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 守护期间离开应用（Home/最近任务/切走）就把自己的任务从最近任务移除，
+        // 防止被顺手划掉（划掉在华为上可能等同强杀，守护端很难再拉起）。
+        if (!isChangingConfigurations && appSettings.guardEnabled && !launchingSystemUi &&
+            !com.focusguard.app.util.LeaveGuard.isExpected()
+        ) {
+            com.focusguard.app.util.StartupTrace.mark(this, "main.hideTaskGuardStop")
+            runCatching { finishAndRemoveTask() }
+        }
     }
 
     override fun onUserLeaveHint() {

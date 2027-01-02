@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.app.PendingIntent
+import android.content.Intent
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
@@ -21,7 +23,31 @@ class GuardianWakeProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         wake()
-        return Bundle().apply { putBoolean("ok", true) }
+        return Bundle().apply {
+            putBoolean("ok", true)
+            // 顺便把本应用的 PendingIntent 交给守护端做保底唤醒通道
+            runCatching {
+                val app = context?.applicationContext ?: return@runCatching
+                val svcIntent = Intent(app, com.focusguard.app.service.LockGuardService::class.java)
+                    .setAction("com.focusguard.app.LOCK_GUARD_START")
+                putParcelable(
+                    "servicePi",
+                    PendingIntent.getForegroundService(
+                        app, 21, svcIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+                val uiIntent = Intent(app, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putParcelable(
+                    "activityPi",
+                    PendingIntent.getActivity(
+                        app, 22, uiIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+            }
+        }
     }
 
     override fun query(

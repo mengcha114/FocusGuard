@@ -106,6 +106,16 @@ fun PermissionSetupScreen(
                 isRequired = false
             ),
             PermissionItem(
+                key = "notification_listener",
+                title = "通知使用权（重启辅助）",
+                description = "系统会绑定已开启的通知监听服务；主软件进程被清理后，系统可借此重建进程并恢复守护。免 Shizuku 的补充入口，按需开启",
+                icon = Icons.Default.Notifications,
+                isGranted = androidx.core.app.NotificationManagerCompat
+                    .getEnabledListenerPackages(context).contains(context.packageName),
+                isRequired = false,
+                actionLabel = "去设置"
+            ),
+            PermissionItem(
                 key = "battery",
                 title = "忽略电池优化",
                 description = "避免后台服务被系统杀掉",
@@ -121,8 +131,8 @@ fun PermissionSetupScreen(
                 description = "华为/荣耀：手机管家 → 应用启动管理 → 专注卫士 → 关闭「自动管理」，" +
                     "允许自启动、关联启动、后台活动；再到电池 → 忽略电池优化设为「不限制」，" +
                     "并在权限管理里允许「后台弹出界面」「悬浮窗」。其他品牌在电池/后台管理里设置。" +
-                    "另外请保留最近任务卡片（本应用设置里「隐藏最近任务」默认关闭），" +
-                    "在系统最近任务里长按或下拉卡片锁定它，防止一键清理。此项需手动设置，App 无法自动检测。",
+                    "本应用「隐藏最近任务」默认开启（守护时离开即移除任务，防止被划掉）；" +
+                    "如关闭它保留卡片，请在最近任务里锁定卡片防清理。此项需手动设置，App 无法自动检测。",
                 icon = Icons.Default.BatteryChargingFull,
                 isGranted = false,
                 isRequired = false,

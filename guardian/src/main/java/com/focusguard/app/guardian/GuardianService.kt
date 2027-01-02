@@ -3,14 +3,19 @@ package com.focusguard.app.guardian
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
+import java.util.concurrent.ConcurrentHashMap
 import com.focusguard.app.guardian.enhance.DhizukuEnhancer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +41,13 @@ class GuardianService : Service() {
     private var loopJob: Job? = null
     private var tickCount = 0
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val connections = ConcurrentHashMap<String, ServiceConnection>()
+    private val boundPkgs = ConcurrentHashMap<String, Boolean>()
+    private val bindingRequested = ConcurrentHashMap<String, Boolean>()
+    private val cachedServicePi = ConcurrentHashMap<String, PendingIntent>()
+    private val cachedActivityPi = ConcurrentHashMap<String, PendingIntent>()
+
     override fun onCreate() {
         super.onCreate()
         createChannel()
@@ -60,6 +72,12 @@ class GuardianService : Service() {
         loopJob?.cancel()
         loopJob = null
         scope.cancel()
+        runCatching {
+            connections.values.forEach { conn -> runCatching { unbindService(conn) } }
+            connections.clear()
+            boundPkgs.clear()
+            bindingRequested.clear()
+        }
         runCatching { GuardianSilentAudio.setActive(false) }
         runCatching { GuardianWakeLock.release() }
         super.onDestroy()
@@ -111,6 +129,7 @@ class GuardianService : Service() {
             }
         }
         installed.forEach { pkg ->
+            ensureBound(pkg)
             if (shizukuReady) {
                 val out = GuardianShizuku.runForOutput("pidof", pkg, timeoutMs = 2_000L)
                 val running = !out.isNullOrBlank() &&
@@ -210,8 +229,62 @@ class GuardianService : Service() {
         runCatching { packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
     }
 
+    /**
+     * 绑定主软件的 GuardianBindService（BIND_AUTO_CREATE|BIND_IMPORTANT）：
+     * 绑定存在时系统会保留/重建主软件进程，主软件被杀后系统自动拉起并回调 onCreate→handleWake。
+     * 回调在主线程，必须 post 到主线程执行 bindService/unbindService。
+     */
+    private fun ensureBound(pkg: String) {
+        mainHandler.post {
+            if (boundPkgs[pkg] == true || bindingRequested[pkg] == true) return@post
+            val conn = connections.getOrPut(pkg) {
+                object : ServiceConnection {
+                    override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                        boundPkgs[pkg] = true
+                        bindingRequested[pkg] = false
+                        Log.d(TAG, "已绑定主软件守护服务：$pkg")
+                    }
+
+                    override fun onServiceDisconnected(name: ComponentName?) {
+                        boundPkgs[pkg] = false
+                        Log.w(TAG, "主软件绑定断开（进程可能被杀）：$pkg")
+                        // 系统通常会为遗留绑定自动重连；同时立即尝试其它唤醒通道
+                        Thread { runCatching { sendBridge(pkg) } }.start()
+                    }
+
+                    override fun onBindingDied(name: ComponentName?) {
+                        boundPkgs[pkg] = false
+                        bindingRequested[pkg] = false
+                        connections.remove(pkg)?.let { c -> runCatching { unbindService(c) } }
+                    }
+
+                    override fun onNullBinding(name: ComponentName?) {
+                        boundPkgs[pkg] = false
+                        bindingRequested[pkg] = false
+                        connections.remove(pkg)
+                    }
+                }
+            }
+            bindingRequested[pkg] = true
+            val ok = runCatching {
+                bindService(
+                    Intent().setComponent(ComponentName(pkg, BIND_SERVICE_CLASS)),
+                    conn,
+                    Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
+                )
+            }.getOrDefault(false)
+            if (!ok) {
+                bindingRequested[pkg] = false
+                boundPkgs[pkg] = false
+                connections.remove(pkg)
+                Log.d(TAG, "绑定主软件失败（不可绑定/未安装）：$pkg")
+            }
+        }
+    }
+
     private fun sendBridge(pkg: String) {
-        // 通道 1：签名权限广播
+        val errs = StringBuilder()
+        // 通道 1：签名权限广播（无法确认送达，失败仅记录异常）
         runCatching {
             val intent = Intent(ACTION_WAKE).apply {
                 setComponent(ComponentName(pkg, BRIDGE_RECEIVER_CLASS))
@@ -219,39 +292,75 @@ class GuardianService : Service() {
                 putExtra("from", "guardian")
             }
             sendBroadcast(intent)
-        }.onFailure { Log.w(TAG, "发送唤醒广播失败($pkg)：${it.message}") }
-        // 通道 2（无 Shizuku 时同样可用）：调用主软件导出 ContentProvider 拉起进程（内部校验同签名）
-        val providerOk = runCatching {
+        }.onFailure { errs.append("广播:${it.javaClass.simpleName}; ") }
+
+        // 通道 2：ContentProvider（无 Shizuku 可用；内部校验同签名），同时取回 PendingIntent 缓存
+        var providerOk = false
+        runCatching {
             val b = contentResolver.call(
                 android.net.Uri.parse("content://$pkg.guardianwake"),
                 "wake", null, null
             )
-            b != null && b.getBoolean("ok", false)
-        }.getOrDefault(false)
-        var channel = "广播+Provider"
-        if (!providerOk) {
-            // 通道 3：守护端有悬浮窗权限时，可从后台直接拉起主软件透明唤醒页
-            val canOverlay = runCatching {
-                android.provider.Settings.canDrawOverlays(this)
-            }.getOrDefault(false)
-            channel = if (canOverlay) {
-                val started = runCatching {
-                    startActivity(
-                        Intent().setComponent(ComponentName(pkg, "com.focusguard.app.GuardianWakeActivity"))
-                            .addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-                            )
-                    )
-                    true
-                }.getOrDefault(false)
-                if (started) "广播+Provider失败→Activity" else "广播+Provider+Activity均失败"
+            providerOk = b != null && b.getBoolean("ok", false)
+            if (b != null) {
+                (b.getParcelable<PendingIntent>("servicePi"))?.let { cachedServicePi[pkg] = it }
+                (b.getParcelable<PendingIntent>("activityPi"))?.let { cachedActivityPi[pkg] = it }
+            }
+        }.onFailure { errs.append("Provider:${it.javaClass.simpleName}:${it.message}; ") }
+
+        var channel: String
+        if (providerOk) {
+            channel = "Provider成功"
+        } else {
+            // 通道 3：之前从主软件拿到的 PendingIntent（以主软件身份启动自己的前台服务/界面）
+            var piOk = false
+            cachedServicePi[pkg]?.let { pi ->
+                runCatching { pi.send(); piOk = true }.onFailure {
+                    errs.append("ServicePI:${it.javaClass.simpleName}; ")
+                }
+            }
+            if (!piOk) {
+                cachedActivityPi[pkg]?.let { pi ->
+                    runCatching { pi.send(); piOk = true }.onFailure {
+                        errs.append("ActivityPI:${it.javaClass.simpleName}; ")
+                    }
+                }
+            }
+            if (piOk) {
+                channel = "PendingIntent成功"
             } else {
-                "广播+Provider失败(无悬浮窗权限)"
+                // 通道 4：守护端有悬浮窗权限时从后台拉起主软件透明唤醒页
+                val canOverlay = runCatching {
+                    android.provider.Settings.canDrawOverlays(this)
+                }.getOrDefault(false)
+                channel = if (canOverlay) {
+                    val started = runCatching {
+                        startActivity(
+                            Intent().setComponent(ComponentName(pkg, "com.focusguard.app.GuardianWakeActivity"))
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                                        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                                )
+                        )
+                        true
+                    }.onFailure {
+                        errs.append("Activity:${it.javaClass.simpleName}:${it.message}; ")
+                    }.getOrDefault(false)
+                    if (started) "Activity已拉起" else "Provider+PI+Activity失败"
+                } else {
+                    errs.append("Activity:无悬浮窗权限; ")
+                    "Provider+PI失败无悬浮窗"
+                }
             }
         }
-        GuardianPrefs.setLastWakeResult(this, System.currentTimeMillis(), pkg, channel)
+        val bindText = if (boundPkgs[pkg] == true) "绑定已连接" else "绑定未连接"
+        val detail = errs.toString().trim().take(80)
+        val result = buildString {
+            append(bindText).append(" · ").append(channel)
+            if (detail.isNotEmpty()) append(" · ").append(detail)
+        }
+        GuardianPrefs.setLastWakeResult(this, System.currentTimeMillis(), pkg, result)
     }
 
     private fun createChannel() {
@@ -315,6 +424,7 @@ class GuardianService : Service() {
 
         const val ACTION_WAKE = "com.focusguard.app.action.GUARDIAN_WAKE"
         const val BRIDGE_RECEIVER_CLASS = "com.focusguard.app.GuardianBridgeReceiver"
+        const val BIND_SERVICE_CLASS = "com.focusguard.app.GuardianBindService"
 
         val TARGETS = listOf("com.focusguard.app", "com.focusguard.app.general")
 
