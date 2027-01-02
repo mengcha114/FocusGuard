@@ -51,6 +51,15 @@ class ChallengeGenerator(context: Context? = null) {
     private val gradeStore = context?.let { GradeStore(it) }
 
     companion object {
+        /**
+         * 后台预热题库：首次解析 question_bank.json 需要几百毫秒，
+         * 提前在应用启动/守护开始时加载，避免第一次点「答题解锁」卡主线程。
+         */
+        fun prewarm(context: Context) {
+            if (ChallengeMode.current() != ChallengeMode.EDU) return
+            runCatching { QuestionBank.all(context.applicationContext) }
+        }
+
         private const val PREFS = "focus_guard_challenge_history"
         private const val KEY_RECENT_FP = "recent_fp"
         private const val KEY_RECENT_KINDS = "recent_kinds"

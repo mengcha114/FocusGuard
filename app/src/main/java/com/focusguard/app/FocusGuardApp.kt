@@ -182,15 +182,29 @@ class FocusGuardApp : Application() {
         runCatching { createNotificationChannel() }
         // 全局崩溃留痕：闪退后下次启动能在「检测日志」里看到堆栈
         runCatching { com.focusguard.app.util.CrashRecorder.install(this) }
-        // Compose 锁机页熔断：上次若在首帧前崩溃（进程级），本次起永久改用 View 版
+        // Compose 锁机页熔断：只有「刚开始挂载几秒内进程就退出」才视为首帧前崩溃；
+        // 普通杀进程 / 首帧超时回退都不算崩溃，避免被误判后永久回退到旧 View 界面。
         runCatching {
             val p = getSharedPreferences("lock_overlay_compose", MODE_PRIVATE)
             if (p.getBoolean("attempting", false)) {
-                p.edit()
-                    .putBoolean("attempting", false)
-                    .putBoolean("crashed_before_first_frame", true)
-                    .apply()
+                val startedAt = p.getLong("attempting_at", 0L)
+                val recent = startedAt == 0L || System.currentTimeMillis() - startedAt < 8_000L
+                val editor = p.edit().putBoolean("attempting", false).remove("attempting_at")
+                if (recent) {
+                    editor.putBoolean("crashed_before_first_frame", true)
+                        .putInt("crashed_version", BuildConfig.VERSION_CODE)
+                        .putLong("crashed_at", System.currentTimeMillis())
+                }
+                editor.apply()
             }
+        }
+        // 预热题库：避免第一次点「答题解锁」时主线程同步解析题库造成卡顿
+        runCatching {
+            Thread({
+                runCatching {
+                    com.focusguard.app.challenge.ChallengeGenerator.prewarm(applicationContext)
+                }
+            }, "fg-prewarm-question-bank").start()
         }
         // 防破解默认值迁移：老用户已开过防破解的，补上「锁机期间挂起 Shizuku」
         runCatching { com.focusguard.app.enhance.LockPolicies.migrateShizukuLock(this) }

@@ -23,8 +23,17 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import com.focusguard.app.challenge.ChallengeGenerator
+import com.focusguard.app.challenge.ChallengeQuestion
 import com.focusguard.app.data.LockState
 import com.focusguard.app.data.MemoStore
+import java.util.concurrent.Executors
 
 /**
  * 锁机主体：TYPE_APPLICATION_OVERLAY 全屏悬浮窗（纯传统 View）。
@@ -109,7 +118,163 @@ object LockOverlayManager {
                 ?.removeViewImmediate(v)
         }
         scratchWindowView = null
+        scratchpadView = null
         Log.d(TAG, "草稿纸窗口已移除")
+    }
+
+    /** 销毁当前承载的所有 Compose 宿主（切换界面/隐藏窗口前必须调用，避免 Lifecycle 泄漏）。 */
+    private fun destroyComposeViews() {
+        lockComposeView?.let { runCatching { destroyOverlayCompose(it) } }
+        lockComposeView = null
+        challengeComposeView?.let { runCatching { destroyOverlayCompose(it) } }
+        challengeComposeView = null
+        friendComposeView?.let { runCatching { destroyOverlayCompose(it) } }
+        friendComposeView = null
+        selfTalkComposeView?.let { runCatching { destroyOverlayCompose(it) } }
+        selfTalkComposeView = null
+    }
+
+    /** 清空悬浮窗内容并销毁旧的 Compose 宿主。 */
+    private fun clearRootContent(root: ViewGroup) {
+        root.removeAllViews()
+        destroyComposeViews()
+    }
+
+    /** 统一构建带全局主题（原生 / Mochi / Miuix）的悬浮窗 Compose 视图。 */
+    private fun buildOverlayComposeView(
+        context: Context,
+        content: @Composable () -> Unit
+    ): ComposeView {
+        val view = overlayComposeView(context) {
+            com.focusguard.app.ui.kit.AppThemeRoot(overlay = true) { content() }
+        }
+        view.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+        return view
+    }
+
+    /** 首次解析题库可能耗时数百毫秒：提前在后台加载，避免第一次点「答题解锁」卡主线程。 */
+    private fun prewarmQuestionBank(context: Context) {
+        overlayBgExecutor.execute {
+            runCatching { ChallengeGenerator.prewarm(context.applicationContext) }
+        }
+    }
+
+    /** 悬浮窗展示/回到锁机页时，后台预生成下一道题，点击答题即可立即显示。 */
+    private fun prefetchChallenge(context: Context, lockState: LockState) {
+        val appCtx = context.applicationContext
+        val want = if (lockState.unlockStrength == 2) 5 else 1
+        val cur = prefetchedQuestion
+        if (cur != null && cur.requiredCorrect == want && !cur.forPause &&
+            System.currentTimeMillis() - cur.at < 10 * 60_000L
+        ) return
+        val difficulty = if (want >= 3) 3 else 2
+        overlayBgExecutor.execute {
+            runCatching {
+                val q = ChallengeGenerator(appCtx).generate(difficulty = difficulty)
+                prefetchedQuestion = PrefetchedQuestion(q, want, false, System.currentTimeMillis())
+            }.onFailure { Log.w(TAG, "预生成题目失败：${it.message}") }
+        }
+    }
+
+    /** 新建答题会话：有预生成题直接复用；否则先显示界面，后台生成后再填充（不阻塞点击）。 */
+    private fun createChallengeSession(
+        context: Context,
+        lockState: LockState,
+        requiredCorrect: Int,
+        forPause: Boolean
+    ): OverlayChallengeSession {
+        val want = requiredCorrect.coerceAtLeast(1)
+        val pre = prefetchedQuestion
+        val usable = pre != null && pre.requiredCorrect == want && pre.forPause == forPause &&
+            System.currentTimeMillis() - pre.at < 10 * 60_000L
+        if (usable && pre != null) {
+            prefetchedQuestion = null
+            return OverlayChallengeSession(
+                initialQuestion = pre.q,
+                requiredCorrect = want,
+                forPause = forPause,
+                initialRefreshCount = lockState.challengeRefreshCount
+            )
+        }
+        val session = OverlayChallengeSession(
+            initialQuestion = null,
+            requiredCorrect = want,
+            forPause = forPause,
+            initialRefreshCount = lockState.challengeRefreshCount
+        )
+        val appCtx = context.applicationContext
+        overlayBgExecutor.execute {
+            runCatching {
+                val q = ChallengeGenerator(appCtx).generate(difficulty = if (want >= 3) 3 else 2)
+                uiHandler.post {
+                    if (challengeSession !== session || !isShowing) return@post
+                    session.question = q
+                    session.preparing = false
+                    session.startedAt = android.os.SystemClock.elapsedRealtime()
+                    session.secondsLeft = q.timeLimitSec.coerceAtLeast(30)
+                    if (isChallengeMode) {
+                        startQuestionTimer(appCtx, lockState, session)
+                    }
+                }
+            }.onFailure { e ->
+                Log.e(TAG, "生成题目失败：${e.message}", e)
+                uiHandler.post {
+                    if (challengeSession !== session) return@post
+                    session.preparing = false
+                    session.question = ChallengeQuestion(
+                        question = "题目生成失败，请点击「换一题」重试",
+                        answer = "",
+                        explanation = "",
+                        timeLimitSec = 120
+                    )
+                    session.secondsLeft = 120
+                }
+            }
+        }
+        return session
+    }
+
+    /** 打开草稿纸浮层（答题页 Compose 版与原生版共用）。 */
+    private fun openScratchpadFor(context: Context, session: OverlayChallengeSession) {
+        val p = palette(context)
+        var view = scratchpadView
+        if (view == null) {
+            val created = ScratchpadOverlayView(
+                context = context,
+                palette = p,
+                questionProvider = {
+                    challengeSession?.question?.question ?: session.question.question
+                },
+                onClose = { removeScratchWindow() }
+            )
+            scratchpadView = created
+            val wm = context.getSystemService(android.view.WindowManager::class.java)
+            val lp = scratchWindowParams()
+            scratchWindowView = created
+            val a11y = com.focusguard.app.access.GuardAccessibilityService.instance
+            val viaA11y = a11y?.attachExtraOverlay(created, lp) == true
+            var added = viaA11y
+            if (!added) {
+                added = runCatching { wm?.addView(created, lp); true }.getOrDefault(false)
+            }
+            Log.d(TAG, "草稿纸窗口挂载：$added（通道=${if (viaA11y) "31层无障碍" else "12层应用悬浮窗"}）")
+            if (!added) {
+                Log.w(TAG, "草稿纸两种通道都挂载失败（31 层与 12 层）")
+                scratchWindowView = null
+                scratchpadView = null
+                return
+            }
+            view = created
+        } else {
+            view.visibility = View.VISIBLE
+            view.bringToFront()
+        }
+        val current = view ?: return
+        current.refreshQuestionBanner()
+        runCatching { current.resetViewport() }
     }
 
     /**
@@ -310,11 +475,30 @@ object LockOverlayManager {
     private var lastPauseCallback: (() -> Unit)? = null
     private var lastContext: Context? = null
 
-    /** Compose 锁机页：是否首帧已绘制 / 是否已判定不可用（不可用则永久回退 View 版）。 */
+    /** Compose 锁机页：是否首帧已绘制 / 是否已判定不可用（连续超时两次才回退 View 版）。 */
     @Volatile private var composeFirstFrame = false
     @Volatile private var composeLockDisabled = false
-    private var lockComposeView: androidx.compose.ui.platform.ComposeView? = null
+    @Volatile private var composeTimeoutCount = 0
+    private var lockComposeView: ComposeView? = null
+    private var challengeComposeView: ComposeView? = null
+    private var friendComposeView: ComposeView? = null
+    private var selfTalkComposeView: ComposeView? = null
     private var overlayComposeOwner: OverlayComposeOwner? = null
+    /** 模式胶囊文案的 Compose 可观察版本。 */
+    private val modeLabelState = mutableStateOf("普通模式守护")
+
+    // ── 题目预加载/后台生成 ─────────────────────────────
+    private data class PrefetchedQuestion(
+        val q: ChallengeQuestion,
+        val requiredCorrect: Int,
+        val forPause: Boolean,
+        val at: Long
+    )
+    @Volatile private var prefetchedQuestion: PrefetchedQuestion? = null
+    private val overlayBgExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "fg-overlay-bg").apply { isDaemon = true }
+    }
+    private var scratchpadView: ScratchpadOverlayView? = null
 
     /** Compose 锁机页的熔断记录：上次尝试是否崩在首帧之前。 */
     private fun composePrefs(context: Context) =
@@ -344,7 +528,7 @@ object LockOverlayManager {
         private set
 
     /** 答题会话状态（object 级字段：窗口被 ROM 回收重建后进度不丢）。 */
-    private var challengeSession: ChallengeSession? = null
+    private var challengeSession: OverlayChallengeSession? = null
 
     /** 答题通过回调：参数为 forPause（true=换取暂停，false=解锁）。 */
     private var challengePassedCallback: ((Boolean) -> Unit)? = null
@@ -368,60 +552,49 @@ object LockOverlayManager {
     private var challengeKeyboardBox: LinearLayout? = null
 
     /** 键盘是否显示字母页（默认数字页）。 */
-    private var challengeLetterPage = false
+    private var challengeLetterPage by mutableStateOf(false)
 
     // ── 朋友密码验证模式（强度 3；与答题模式互斥，共用视图引用） ──
-    private var friendUnlockInput = ""
-    private var friendUnlockFeedback = ""
-    private var friendUnlockCipherShown = false
+    private var friendUnlockInput by mutableStateOf("")
+    private var friendUnlockFeedback by mutableStateOf("")
+    private var friendUnlockCipherShown by mutableStateOf(false)
 
     /** 失焦抢焦节流/熔断（防与系统窗口拉锯致 ANR）：上次抢焦时间、失焦计数、窗口起点。 */
     private var lastFocusLossAt = 0L
     private var focusLossCount = 0
     private var focusLossWindowStart = 0L
-    private var friendUnlockFeedbackIsError = false
+    private var friendUnlockFeedbackIsError by mutableStateOf(false)
     /** 朋友密码明文多为字母，默认字母页。 */
-    private var friendUnlockLetterPage = true
+    private var friendUnlockLetterPage by mutableStateOf(true)
     private var friendUnlockPassedCallback: (() -> Unit)? = null
 
     /** 当前界面的设计令牌（窗口重建/无 context 的刷新函数共用）。 */
     private var overlayPalette: com.focusguard.app.ui.theme.FocusColors.Palette? = null
 
-    /** 悬浮窗内答题的会话状态。 */
-    private data class ChallengeSession(
-        var question: com.focusguard.app.challenge.ChallengeQuestion,
-        var input: String = "",
-        var correctCount: Int = 0,
-        val requiredCorrect: Int,
-        val forPause: Boolean,
-        var feedback: String = "",
-        var feedbackIsError: Boolean = false,
-        /** 反馈展示中（正在等待自动换题），此期间禁用输入。 */
-        var switching: Boolean = false,
-        /** 本题开始时刻（单调时钟），用于作答时限。 */
-        var startedAt: Long = android.os.SystemClock.elapsedRealtime(),
-        /** 答错冷却中（禁止输入与提交）。 */
-        var cooling: Boolean = false
-    )
-
     /** 答错 / 超时统一处理：计数，必要时进入冷却，否则显示解析后换题。 */
-    private fun onWrong(context: Context, lockState: LockState, session: ChallengeSession, msg: String) {
+    private fun onWrong(context: Context, lockState: LockState, session: OverlayChallengeSession, msg: String) {
         generator(context).easeDifficulty = true
-        // 记错题（悬浮窗解题是主路径，必须也记）
-        runCatching {
-            com.focusguard.app.data.MistakeStore(context).add(
-                com.focusguard.app.data.MistakeRecord(
-                    question = session.question.question,
-                    options = session.question.options,
-                    answer = session.question.answer,
-                    myAnswer = session.input,
-                    explanation = session.question.explanation,
-                    subject = session.question.subject,
-                    kind = session.question.kind
+        session.easeNext = true
+        // 记错题（悬浮窗解题是主路径，必须也记）：写存储放到后台线程，避免提交时卡主线程
+        val wrongQuestion = session.question
+        val wrongInput = session.input
+        overlayBgExecutor.execute {
+            runCatching {
+                com.focusguard.app.data.MistakeStore(context.applicationContext).add(
+                    com.focusguard.app.data.MistakeRecord(
+                        question = wrongQuestion.question,
+                        options = wrongQuestion.options,
+                        answer = wrongQuestion.answer,
+                        myAnswer = wrongInput,
+                        explanation = wrongQuestion.explanation,
+                        subject = wrongQuestion.subject,
+                        kind = wrongQuestion.kind
+                    )
                 )
-            )
+            }
         }
         val cooldown = lockState.recordWrongAnswer()
+        session.freeWrongLeft = lockState.freeWrongLeft
         showFeedback(session, msg, isError = true)
         session.switching = true
         if (cooldown) {
@@ -439,7 +612,7 @@ object LockOverlayManager {
     /** 作答时限计时（每秒刷新进度行，超时算错并换题）。 */
     private var questionTimer: Runnable? = null
 
-    private fun startQuestionTimer(context: Context, lockState: LockState, session: ChallengeSession) {
+    private fun startQuestionTimer(context: Context, lockState: LockState, session: OverlayChallengeSession) {
         questionTimer?.let { uiHandler.removeCallbacks(it) }
         val tick = object : Runnable {
             override fun run() {
@@ -450,6 +623,7 @@ object LockOverlayManager {
                     session.cooling = true
                     session.startedAt = android.os.SystemClock.elapsedRealtime()
                     val sec = ((cooldown + 999) / 1000).toInt()
+                    session.cooldownSec = sec
                     challengeProgressText?.text = "冷却 %d:%02d".format(sec / 60, sec % 60)
                     showFeedback(
                         session,
@@ -461,14 +635,24 @@ object LockOverlayManager {
                 }
                 if (session.cooling) {
                     session.cooling = false
+                    session.cooldownSec = 0
                     nextQuestion(context, lockState, session)
+                    uiHandler.postDelayed(this, 1000L)
+                    return
+                }
+                session.freeWrongLeft = lockState.freeWrongLeft
+                if (session.preparing) {
+                    session.secondsLeft = session.question.timeLimitSec.coerceAtLeast(30)
+                    uiHandler.postDelayed(this, 1000L)
+                    return
                 }
                 val limit = session.question.timeLimitSec.coerceAtLeast(30)
                 val left = limit - ((android.os.SystemClock.elapsedRealtime() - session.startedAt) / 1000).toInt()
+                session.secondsLeft = left.coerceAtLeast(0)
                 val free = lockState.freeWrongLeft
                 challengeProgressText?.text =
                     "${session.correctCount} / ${session.requiredCorrect} · ${left.coerceAtLeast(0)}s · 可错 $free"
-                if (left <= 0 && !session.switching) {
+                if (left <= 0 && !session.switching && !session.preparing) {
                     onWrong(context, lockState, session, "超时，算作答错。正确答案：${session.question.answer}")
                 }
                 uiHandler.postDelayed(this, 1000L)
@@ -654,21 +838,7 @@ object LockOverlayManager {
                 override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
                     super.onConfigurationChanged(newConfig)
                     val cur = currentLockState ?: return
-                    removeAllViews()
-                    val session = challengeSession
-                    if (isChallengeMode && isFriendUnlockMode) {
-                        addView(buildFriendUnlockContent(appContext, cur))
-                    } else if (isChallengeMode && session != null) {
-                        addView(buildChallengeContent(appContext, cur, session))
-                    } else {
-                        addView(
-                            buildContent(
-                                appContext, cur,
-                                lastChallengeCallback ?: {},
-                                lastPauseCallback
-                            )
-                        )
-                    }
+                    showCurrentContent(this, appContext, cur, reveal = false)
                     hideSystemBars(this)
                 }
 
@@ -704,12 +874,16 @@ object LockOverlayManager {
                 isFocusableInTouchMode = true
                 isFocusable = true
             }
+            // Compose 在 onAttachedToWindow 里是从**窗口根**找三件套 owner 的：
+            // 必须在把 root 挂进 WindowManager、添加任何 ComposeView 之前就设置好，
+            // 否则会抛 ViewTreeLifecycleOwner not found 或崩溃熔断后回退旧 View 界面。
+            runCatching { overlayComposeOwner = attachOverlayOwners(root) }
             // 窗口重建时若处于答题/朋友验证模式 → 恢复对应界面（进度保留）
             val session = challengeSession
             if (isChallengeMode && isFriendUnlockMode) {
-                root.addView(buildFriendUnlockContent(appContext, lockState))
+                root.addView(buildFriendView(appContext, lockState))
             } else if (isChallengeMode && session != null) {
-                root.addView(buildChallengeContent(appContext, lockState, session))
+                root.addView(buildChallengeView(appContext, lockState, session))
             } else {
                 root.addView(buildContent(appContext, lockState, onStartChallenge, onRequestPause))
             }
@@ -742,14 +916,13 @@ object LockOverlayManager {
             hideSystemBars(root)
 
             windowManager = wm
-            // Compose 在 onAttachedToWindow 里是从**窗口根**找 ViewTreeLifecycleOwner 的，
-            // 不挂在这里会抛 ViewTreeLifecycleOwner not found（v3.12.79 真机崩溃）
-            runCatching { overlayComposeOwner = attachOverlayOwners(root) }
             overlayRoot = root
             currentLockState = lockState
             isShowing = true
             startClock()
             refreshModeBadge()
+            afterOverlayAttached()
+            prefetchChallenge(appContext, lockState)
             Log.d(
                 TAG,
                 "锁机覆盖层已显示（悬浮窗主体，承载=" +
@@ -821,21 +994,7 @@ object LockOverlayManager {
         val ctx = lastContext ?: return
         val state = currentLockState ?: return
         Log.w(TAG, "检测到空内容悬浮窗，按当前模式重建")
-        if (isChallengeMode && isFriendUnlockMode) {
-            root.addView(buildFriendUnlockContent(ctx.applicationContext, state))
-        } else if (isChallengeMode) {
-            challengeSession?.let {
-                root.addView(buildChallengeContent(ctx.applicationContext, state, it))
-            }
-        } else {
-            root.addView(
-                buildContent(
-                    ctx.applicationContext, state,
-                    lastChallengeCallback ?: {},
-                    lastPauseCallback
-                )
-            )
-        }
+        showCurrentContent(root, ctx.applicationContext, state, reveal = false)
     }
 
     /**
@@ -1034,18 +1193,21 @@ object LockOverlayManager {
     ): View {
         val landscape = context.resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        // 优先用 Compose 版锁机界面（与 Activity 页同一套）；异常或首帧超时回退 View 版。
-        // 回退是长期保留的：View 版仍在，最坏情况等于现在。
-        // 熔断：上一次启用 Compose 锁机页时崩在首帧之前 → 本次起永久回退 View 版，
-        // 避免用户每次锁机都闪退（崩溃是进程级的，try/catch 兜不住）
-        if (!composeLockDisabled &&
-            composePrefs(context).getBoolean("crashed_before_first_frame", false)
-        ) {
-            Log.w(TAG, "检测到上次 Compose 锁机页崩溃，永久回退 View 版")
+        // 优先用 Compose 版锁机界面（随全局主题：原生 / Mochi / Miuix）；异常或首帧超时回退旧 View 版。
+        // 熔断只针对「同版本 24 小时内确实崩在首帧前」的情况：
+        // 之前 attempting 标记在进程被普通杀掉/超时后也会被误判成崩溃，导致永久回退到简陋的旧界面。
+        val prefs = composePrefs(context)
+        val crashedVersion = prefs.getInt("crashed_version", -1)
+        val crashedAt = prefs.getLong("crashed_at", 0L)
+        val crashedRecently = prefs.getBoolean("crashed_before_first_frame", false) &&
+            crashedVersion == com.focusguard.app.BuildConfig.VERSION_CODE &&
+            System.currentTimeMillis() - crashedAt < 24 * 60 * 60_000L
+        if (!composeLockDisabled && crashedRecently) {
+            Log.w(TAG, "检测到本版本 Compose 锁机页曾首帧崩溃，本次回退 View 版")
             composeLockDisabled = true
         }
         if (!composeLockDisabled) {
-            buildComposeLockContent(context, lockState, onStartChallenge)?.let { return it }
+            buildComposeLockContent(context, lockState, onStartChallenge, onRequestPause)?.let { return it }
         }
         return if (landscape) {
             buildLandscapeContent(context, lockState, onStartChallenge, onRequestPause)
@@ -1055,79 +1217,90 @@ object LockOverlayManager {
     }
 
     /**
-     * Compose 版锁机页。
+     * Compose 版锁机页（普通模式悬浮窗）。
      *
-     * 复用 Activity 用的 [LockScreenContent]，外观完全一致。
-     * 悬浮窗没有 Activity，所以用 [overlayComposeView] 挂三件套 owner。
-     * insets 在悬浮窗里为 0，顶部自己补 48dp，避免贴到状态栏。
-     * 1.8 秒内没画出首帧就判定失败 → 永久回退 View 版并重挂窗口。
+     * 使用 [OverlayLockContent]：与全局 AppThemeRoot 同一套主题组件库，
+     * 切换原生 / Mochi / Miuix 会一起改变配色、控件与圆角。
+     * 首帧 4 秒内没画出来 → 本次回退旧 View 版；连续两次超时才在进程内停用 Compose。
      */
     private fun buildComposeLockContent(
         context: Context,
         lockState: LockState,
-        onStartChallenge: () -> Unit
+        onStartChallenge: () -> Unit,
+        onRequestPause: (() -> Unit)?
     ): View? = try {
         composeFirstFrame = false
         // 先记"正在尝试"：若进程在首帧前崩溃，下次启动据此熔断
         runCatching {
             composePrefs(context).edit()
                 .putBoolean("attempting", true)
+                .putLong("attempting_at", System.currentTimeMillis())
                 .apply()
         }
-        val view = overlayComposeView(context) {
-            com.focusguard.app.ui.kit.AppThemeRoot(overlay = true) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onGloballyPositioned {
-                            composeFirstFrame = true
-                            // 画出来了 = 这条路可用，清掉熔断标记
-                            runCatching {
-                                composePrefs(context).edit()
-                                    .putBoolean("attempting", false)
-                                    .putBoolean("crashed_before_first_frame", false)
-                                    .apply()
-                            }
+        prefetchChallenge(context, lockState)
+        val view = buildOverlayComposeView(context) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned {
+                        composeFirstFrame = true
+                        composeTimeoutCount = 0
+                        runCatching {
+                            composePrefs(context).edit()
+                                .putBoolean("attempting", false)
+                                .putBoolean("crashed_before_first_frame", false)
+                                .remove("crashed_version")
+                                .remove("crashed_at")
+                                .apply()
                         }
-                ) {
-                    LockScreenContent(
-                        lockState = lockState,
-                        onStartChallenge = { _ -> onStartChallenge() },
-                        onUnlocked = { }
-                    )
-                }
+                    }
+            ) {
+                OverlayLockContent(
+                    lockState = lockState,
+                    modeLabel = modeLabelState.value,
+                    onStartChallenge = { onStartChallenge() },
+                    onRequestPause = onRequestPause
+                )
             }
         }
         lockComposeView = view
-        view.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        )
         view.postDelayed({
-            if (!composeFirstFrame) {
-                Log.w(TAG, "Compose 锁机页 1.8s 未绘制，永久回退 View 版")
-                composeLockDisabled = true
+            if (!composeFirstFrame && !isChallengeMode && !composeLockDisabled) {
+                Log.w(TAG, "Compose 锁机页 3s 未绘制，本次回退 View 版（下次仍优先尝试 Compose）")
+                composeTimeoutCount++
+                runCatching {
+                    composePrefs(context).edit().putBoolean("attempting", false).apply()
+                }
                 val ctx = lastContext
                 val st = currentLockState
                 if (ctx != null && st != null) {
-                    runCatching { hideNow() }
-                    runCatching {
-                        show(
-                            context = ctx,
-                            lockState = st,
-                            force = true,
-                            onStartChallenge = lastChallengeCallback ?: {},
-                            onRequestPause = lastPauseCallback
-                        )
-                    }
+                    runCatching { rootAddFallback(ctx, st) }
                 }
             }
-        }, 1_800L)
+        }, 3_000L)
         view
     } catch (e: Throwable) {
         Log.w(TAG, "Compose 锁机页构建失败，回退 View 版：${e.javaClass.simpleName}: ${e.message}")
-        composeLockDisabled = true
+        runCatching { composePrefs(context).edit().putBoolean("attempting", false).apply() }
+        composeTimeoutCount++
+        if (composeTimeoutCount >= 2) composeLockDisabled = true
         null
+    }
+
+    /** 锁机 Compose 首帧超时后，把当前窗口内容替换为旧 View 版（不重挂窗口，避免闪烁）。 */
+    private fun rootAddFallback(context: Context, lockState: LockState) {
+        val root = overlayRoot ?: return
+        val cb = lastChallengeCallback ?: {}
+        val pause = lastPauseCallback
+        destroyComposeViews()
+        root.removeAllViews()
+        val view = if (context.resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        ) buildLandscapeContent(context, lockState, cb, pause)
+        else buildPortraitContent(context, lockState, cb, pause)
+        root.addView(view)
+        root.requestFocus()
+        hideSystemBars(root)
     }
 
     /** 竖屏锁机主页。 */
@@ -1682,7 +1855,9 @@ object LockOverlayManager {
     /** 承载方式变化后刷新胶囊文案（窗口已挂载但视图可能还没创建）。 */
     private fun refreshModeBadge() {
         try {
-            modeBadgeText?.text = guardModeLabel()
+            val label = guardModeLabel()
+            modeBadgeText?.text = label
+            modeLabelState.value = label.removePrefix("🔒 ").trim()
         } catch (e: Exception) {
             Log.w(TAG, "刷新模式胶囊失败：${e.message}")
         }
@@ -1866,18 +2041,21 @@ object LockOverlayManager {
         }
         clockRunnable = runnable
         uiHandler.post(runnable)
-            uiHandler.removeCallbacks(overlayWatchdog)
+    }
+
+    /**
+     * 窗口刚挂载/重建完成后的收尾（原来误放在 startClock 里，导致每次 startClock
+     * 都把刚创建的 Compose 锁机页销毁 → 永远回退到旧 View 界面）。
+     */
+    private fun afterOverlayAttached() {
+        uiHandler.removeCallbacks(overlayWatchdog)
         removeScratchWindow()
         openScratchpadFn = null
-        // Compose 宿主必须显式销毁：只 removeView 会让 Lifecycle 停在 RESUMED、
-        // ViewModelStore 继续持有对象
-        lockComposeView?.let { runCatching { destroyOverlayCompose(it) } }
-        lockComposeView = null
         runCatching {
             com.focusguard.app.access.GuardAccessibilityService.instance?.syncForeignPatches(false)
         }
         uiHandler.postDelayed(overlayWatchdog, 1_000L)
-        }
+    }
 
     // ══════════════════════════════════════════════════════
     // 悬浮窗内答题模式
@@ -1935,28 +2113,25 @@ object LockOverlayManager {
                 clockRunnable?.let { uiHandler.removeCallbacks(it) }
                 clockRunnable = null
                 uiHandler.removeCallbacks(overlayWatchdog)
+                questionTimer?.let { uiHandler.removeCallbacks(it) }
+                questionTimer = null
                 timeText = null
                 statusText = null
                 wallClockText = null
                 wallDateText = null
                 modeBadgeText = null
                 isChallengeMode = true
-                val talkView = try {
-                    buildSelfTalkView(context.applicationContext, item) {
-                        // 确认后重新进入答题流程（此时 selfTalkShown=true，不会再弹）
-                        enterChallengeMode(context, lockState, requiredCorrect, forPause, onPassed)
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "自勉句界面构建失败，直接答题：${e.message}", e)
-                    null
+                val appCtx = context.applicationContext
+                // 先清空旧界面（销毁旧的 Compose 宿主），再创建自勉句界面
+                clearRootContent(root)
+                val talkView = buildSelfTalkViewCompat(appCtx, item) {
+                    // 确认后重新进入答题流程（此时 selfTalkShown=true，不会再弹）
+                    enterChallengeMode(context, lockState, requiredCorrect, forPause, onPassed)
                 }
-                if (talkView != null) {
-                    root.removeAllViews()
-                    attachWithReveal(root, talkView)
-                    root.requestFocus()
-                    hideSystemBars(root)
-                    return
-                }
+                attachWithReveal(root, talkView)
+                root.requestFocus()
+                hideSystemBars(root)
+                return
             }
         }
 
@@ -1971,12 +2146,8 @@ object LockOverlayManager {
         val wantCorrect = requiredCorrect.coerceAtLeast(1)
         val existing = challengeSession
         if (existing == null || existing.forPause != forPause || existing.requiredCorrect != wantCorrect) {
-            challengeSession = ChallengeSession(
-                question = generator(context).generate(
-                    difficulty = if (wantCorrect >= 3) 3 else 2
-                ),
-                requiredCorrect = wantCorrect,
-                forPause = forPause
+            challengeSession = createChallengeSession(
+                context.applicationContext, lockState, wantCorrect, forPause
             )
         } else {
             // 同用途复用：计时重新起算。否则在锁机页停留超过题目时限后再进来，
@@ -1997,11 +2168,11 @@ object LockOverlayManager {
         val session = challengeSession ?: return
         // 重建前先清掉上一轮可能残留的草稿纸窗口（独立窗口不会随 root 一起移除）
         removeScratchWindow()
-        root.removeAllViews()
+        clearRootContent(root)
         // 防御：构建失败（异常）时回退锁机主界面，绝不把用户锁死在空白里
         val challengeView = try {
-            buildChallengeContent(context.applicationContext, lockState, session)
-        } catch (e: Exception) {
+            buildChallengeView(context.applicationContext, lockState, session)
+        } catch (e: Throwable) {
             Log.e(TAG, "答题界面构建失败，回退锁机主界面：${e.message}", e)
             isChallengeMode = false
             attachWithReveal(
@@ -2019,6 +2190,10 @@ object LockOverlayManager {
         attachWithReveal(root, challengeView)
         root.requestFocus()
         hideSystemBars(root)
+        // Compose 答题页自己不带视图计时器；仅原生回退版在 buildChallengeContent 内启动。
+        if (challengeComposeView != null) {
+            startQuestionTimer(context.applicationContext, lockState, session)
+        }
         Log.d(TAG, "已进入悬浮窗内答题模式（需答对 ${session.requiredCorrect} 题）")
     }
 
@@ -2048,7 +2223,7 @@ object LockOverlayManager {
         lastChallengeCallback = onStartChallenge
         lastPauseCallback = onRequestPause
         currentLockState = lockState
-        root.removeAllViews()
+        clearRootContent(root)
         attachWithReveal(
             root,
             buildContent(context.applicationContext, lockState, onStartChallenge, onRequestPause)
@@ -2056,6 +2231,8 @@ object LockOverlayManager {
         root.requestFocus()
         hideSystemBars(root)
         startClock()
+        afterOverlayAttached()
+        prefetchChallenge(context.applicationContext, lockState)
         Log.d(TAG, "已退出答题模式，恢复锁机界面")
     }
 
@@ -2107,8 +2284,9 @@ object LockOverlayManager {
 
         isFriendUnlockMode = true
         isChallengeMode = true
-        root.removeAllViews()
-        attachWithReveal(root, buildFriendUnlockContent(context.applicationContext, lockState))
+        clearChallengeViewRefs()
+        clearRootContent(root)
+        attachWithReveal(root, buildFriendView(context.applicationContext, lockState))
         root.requestFocus()
         hideSystemBars(root)
         Log.d(TAG, "已进入悬浮窗内朋友密码验证模式")
@@ -2138,7 +2316,7 @@ object LockOverlayManager {
         lastChallengeCallback = onStartChallenge
         lastPauseCallback = onRequestPause
         currentLockState = lockState
-        root.removeAllViews()
+        clearRootContent(root)
         attachWithReveal(
             root,
             buildContent(context.applicationContext, lockState, onStartChallenge, onRequestPause)
@@ -2146,6 +2324,8 @@ object LockOverlayManager {
         root.requestFocus()
         hideSystemBars(root)
         startClock()
+        afterOverlayAttached()
+        prefetchChallenge(context.applicationContext, lockState)
         Log.d(TAG, "已退出朋友密码验证模式，恢复锁机界面")
     }
 
@@ -2158,6 +2338,156 @@ object LockOverlayManager {
         challengeQuestionText = null
         challengeRefreshButton = null
         challengeKeyboardBox = null
+    }
+
+    /** 按当前模式重建窗口内容（旋转 / 空窗自愈共用）；会正确销毁旧 Compose 宿主。 */
+    private fun showCurrentContent(
+        root: ViewGroup,
+        context: Context,
+        lockState: LockState,
+        reveal: Boolean
+    ) {
+        clearRootContent(root)
+        val session = challengeSession
+        val view: View = when {
+            isChallengeMode && isFriendUnlockMode -> buildFriendView(context, lockState)
+            isChallengeMode && session != null -> buildChallengeView(context, lockState, session)
+            else -> buildContent(
+                context, lockState,
+                lastChallengeCallback ?: {},
+                lastPauseCallback
+            )
+        }
+        if (reveal) attachWithReveal(root, view) else root.addView(view)
+    }
+
+    /** Compose 版答题页（主题组件库）；构建失败时退回原生 View 版。 */
+    private fun buildChallengeView(
+        context: Context,
+        lockState: LockState,
+        session: OverlayChallengeSession
+    ): View {
+        return try {
+            val view = buildOverlayComposeView(context) {
+                OverlayChallengeContent(
+                    session = session,
+                    letterPage = challengeLetterPage,
+                    onOption = { letter -> onOptionSelected(context, lockState, session, letter) },
+                    onKey = { key -> onKeyInput(session, key) },
+                    onBackspace = { onKeyBackspace(session) },
+                    onClear = { if (!session.switching) session.input = "" },
+                    onSubmit = { onSubmitAnswer(context, lockState, session) },
+                    onRefresh = { requestRefresh(context, lockState, session) },
+                    onToggleLetterPage = { challengeLetterPage = !challengeLetterPage },
+                    onOpenScratchpad = { openScratchpadFor(context, session) },
+                    onBackToLock = {
+                        exitChallengeMode(
+                            context, lockState,
+                            onStartChallenge = lastChallengeCallback ?: {},
+                            onRequestPause = lastPauseCallback
+                        )
+                    }
+                )
+            }
+            challengeComposeView = view
+            view
+        } catch (e: Throwable) {
+            Log.w(TAG, "Compose 答题页构建失败，回退原生：${e.javaClass.simpleName}: ${e.message}")
+            openScratchpadFn = { openScratchpadFor(context, session) }
+            buildChallengeContent(context, lockState, session)
+        }
+    }
+
+    /** Compose 版朋友辅助解锁页（主题组件库）；构建失败时退回原生 View 版。 */
+    private fun buildFriendView(context: Context, lockState: LockState): View {
+        return try {
+            val view = buildOverlayComposeView(context) {
+                OverlayFriendUnlockContent(
+                    cipher = lockState.friendCipher,
+                    shift = lockState.friendShift,
+                    input = friendUnlockInput,
+                    feedback = friendUnlockFeedback,
+                    feedbackIsError = friendUnlockFeedbackIsError,
+                    cipherShown = friendUnlockCipherShown,
+                    letterPage = friendUnlockLetterPage,
+                    onToggleCipher = { friendUnlockCipherShown = !friendUnlockCipherShown },
+                    onKey = { onFriendKeyInput(it) },
+                    onBackspace = { onFriendKeyBackspace() },
+                    onClear = { friendUnlockInput = "" },
+                    onTogglePage = { friendUnlockLetterPage = !friendUnlockLetterPage },
+                    onVerify = { onSubmitFriendUnlock(context, lockState) },
+                    onBackToLock = {
+                        exitFriendUnlockMode(
+                            context, lockState,
+                            onStartChallenge = lastChallengeCallback ?: {},
+                            onRequestPause = lastPauseCallback
+                        )
+                    }
+                )
+            }
+            friendComposeView = view
+            view
+        } catch (e: Throwable) {
+            Log.w(TAG, "Compose 朋友解锁页构建失败，回退原生：${e.javaClass.simpleName}: ${e.message}")
+            buildFriendUnlockContent(context, lockState)
+        }
+    }
+
+    /** 自勉句界面：优先 Compose 主题版，失败回退原生 View。 */
+    private fun buildSelfTalkViewCompat(
+        context: Context,
+        item: com.focusguard.app.data.SelfTalkItem,
+        onConfirm: () -> Unit
+    ): View {
+        return try {
+            val view = buildOverlayComposeView(context) {
+                OverlaySelfTalkContent(
+                    text = item.text,
+                    waitSeconds = item.waitSeconds,
+                    onConfirm = onConfirm
+                )
+            }
+            selfTalkComposeView = view
+            view
+        } catch (e: Throwable) {
+            Log.w(TAG, "Compose 自勉句构建失败，回退原生：${e.javaClass.simpleName}: ${e.message}")
+            buildSelfTalkView(context, item, onConfirm)
+        }
+    }
+
+    /** 点选选择题选项（单选直接提交，多选切换）。 */
+    private fun onOptionSelected(
+        context: Context,
+        lockState: LockState,
+        session: OverlayChallengeSession,
+        letter: String
+    ) {
+        if (session.switching || session.cooling || session.preparing) return
+        val multi = session.question.answer.uppercase().toSet().count { it in 'A'..'H' } >= 2
+        if (multi) {
+            session.input = if (letter in session.input) {
+                session.input.replace(letter, "")
+            } else {
+                (session.input + letter).toCharArray().sorted().joinToString("")
+            }
+        } else {
+            session.input = letter
+            onSubmitAnswer(context, lockState, session)
+        }
+    }
+
+    /** 换一题（检查冷却与次数，避免绕过换题上限/冷却）。 */
+    private fun requestRefresh(
+        context: Context,
+        lockState: LockState,
+        session: OverlayChallengeSession
+    ) {
+        if (session.switching || session.cooling || session.preparing) return
+        if (lockState.challengeRefreshCount >= 5) return
+        if (lockState.isInCooldown) return
+        lockState.recordChallengeRefresh()
+        session.refreshCount = lockState.challengeRefreshCount
+        nextQuestion(context, lockState, session)
     }
 
     /** 构建答题界面（纯传统 View；禁止 Compose——ComposeView 挂 WM 会崩）。 */
@@ -2246,7 +2576,7 @@ object LockOverlayManager {
     private fun buildChallengeContent(
         context: Context,
         lockState: LockState,
-        session: ChallengeSession
+        session: OverlayChallengeSession
     ): View {
         val p = palette(context)
         overlayPalette = p
@@ -2940,7 +3270,7 @@ object LockOverlayManager {
     private fun renderKeyboard(
         context: Context,
         lockState: LockState,
-        session: ChallengeSession
+        session: OverlayChallengeSession
     ) {
         val p = palette(context)
         val box = challengeKeyboardBox ?: return
@@ -3153,6 +3483,7 @@ object LockOverlayManager {
                             // 冷却中换题也不行，否则可以靠换题绕过等待
                             if (lockState.isInCooldown) return@setOnClickListener
                             lockState.recordChallengeRefresh()
+                            session.refreshCount = lockState.challengeRefreshCount
                             nextQuestion(context, lockState, session)
                         }
                     },
@@ -3203,22 +3534,22 @@ object LockOverlayManager {
         }
     }
 
-    private fun onKeyInput(session: ChallengeSession, key: String) {
-        if (session.switching || session.cooling) return
+    private fun onKeyInput(session: OverlayChallengeSession, key: String) {
+        if (session.switching || session.cooling || session.preparing) return
         if (session.input.length >= 24) return
         session.input += key
         refreshAnswerText(session)
     }
 
-    private fun onKeyBackspace(session: ChallengeSession) {
-        if (session.switching) return
+    private fun onKeyBackspace(session: OverlayChallengeSession) {
+        if (session.switching || session.preparing) return
         if (session.input.isNotEmpty()) {
             session.input = session.input.dropLast(1)
             refreshAnswerText(session)
         }
     }
 
-    private fun refreshAnswerText(session: ChallengeSession) {
+    private fun refreshAnswerText(session: OverlayChallengeSession) {
         val p = overlayPalette ?: com.focusguard.app.ui.theme.FocusColors.ink
         challengeAnswerText?.let { tv ->
             tv.text = session.input.ifEmpty { "请输入答案" }
@@ -3236,15 +3567,16 @@ object LockOverlayManager {
     private fun onSubmitAnswer(
         context: Context,
         lockState: LockState,
-        session: ChallengeSession
+        session: OverlayChallengeSession
     ) {
-        if (session.switching || session.cooling || lockState.isInCooldown) return
+        if (session.switching || session.cooling || session.preparing || lockState.isInCooldown) return
         if (session.input.isBlank()) return
 
         val correct = generator(context).isAnswerCorrect(session.input, session.question.answer)
         if (correct) {
             lockState.recordCorrectAnswer()
             generator(context).easeDifficulty = false
+            session.easeNext = false
             session.correctCount += 1
             challengeProgressText?.text = "${session.correctCount} / ${session.requiredCorrect}"
             if (session.correctCount >= session.requiredCorrect) {
@@ -3254,6 +3586,7 @@ object LockOverlayManager {
                 isChallengeMode = false
                 challengeSession = null
                 challengePassedCallback = null
+                prefetchedQuestion = null
                 clearChallengeViewRefs()
                 cb?.invoke(forPause)
                 return
@@ -3279,7 +3612,7 @@ object LockOverlayManager {
         }
     }
 
-    private fun showFeedback(session: ChallengeSession, msg: String, isError: Boolean) {
+    private fun showFeedback(session: OverlayChallengeSession, msg: String, isError: Boolean) {
         val p = overlayPalette ?: com.focusguard.app.ui.theme.FocusColors.ink
         session.feedback = msg
         session.feedbackIsError = isError
@@ -3295,36 +3628,60 @@ object LockOverlayManager {
         }
     }
 
-    /** 换下一题（不清空进度）。 */
+    /** 换下一题（不清空进度）：后台生成，避免在答题过程中卡主线程。 */
     private fun nextQuestion(
         context: Context,
         lockState: LockState,
-        session: ChallengeSession
+        session: OverlayChallengeSession
     ) {
-        session.question = generator(context).generate(
-            difficulty = if (session.requiredCorrect >= 3) 3 else 2
-        )
+        if (challengeSession !== session) return
+        session.preparing = true
+        session.switching = true
         session.input = ""
         session.feedback = ""
         session.feedbackIsError = false
-        session.startedAt = android.os.SystemClock.elapsedRealtime()
-        challengeQuestionText?.text = session.question.question
-        challengeFeedbackText?.visibility = View.GONE
-        // 选项区是按题目重建的：换题必须重绘，否则会残留上一题的选项
-        // （用户反馈：题干是英语题、选项却是上一题的选项）
-        runCatching { renderKeyboard(context, lockState, session) }
-        refreshAnswerText(session)
-        // 刷新换题按钮状态（次数可能已达上限）
-        challengeRefreshButton?.let { btn ->
-            val used = lockState.challengeRefreshCount
-            val exhausted = used >= 5
-            val p = palette(context)
-            btn.text = if (exhausted) "换题已满(5/5)" else "换一题($used/5)"
-            btn.isEnabled = !exhausted
-            btn.setTextColor(
-                if (exhausted) Color.parseColor(tint(p.faint, 0xFF))
-                else Color.parseColor(tint(p.haze, 0xE6))
-            )
+        session.refreshCount = lockState.challengeRefreshCount
+        val appCtx = context.applicationContext
+        val difficulty = if (session.requiredCorrect >= 3) 3 else 2
+        val ease = session.easeNext
+        overlayBgExecutor.execute {
+            runCatching {
+                val gen = ChallengeGenerator(appCtx).apply { easeDifficulty = ease }
+                val q = gen.generate(difficulty = difficulty)
+                uiHandler.post {
+                    if (challengeSession !== session) return@post
+                    session.question = q
+                    session.preparing = false
+                    session.switching = false
+                    session.startedAt = android.os.SystemClock.elapsedRealtime()
+                    session.secondsLeft = q.timeLimitSec.coerceAtLeast(30)
+                    challengeQuestionText?.text = q.question
+                    challengeFeedbackText?.visibility = View.GONE
+                    // 原生回退版的选项区是按题目重建的
+                    runCatching { renderKeyboard(appCtx, lockState, session) }
+                    refreshAnswerText(session)
+                    challengeRefreshButton?.let { btn ->
+                        val used = lockState.challengeRefreshCount
+                        val exhausted = used >= 5
+                        val p = palette(appCtx)
+                        btn.text = if (exhausted) "换题已满(5/5)" else "换一题($used/5)"
+                        btn.isEnabled = !exhausted
+                        btn.setTextColor(
+                            if (exhausted) Color.parseColor(tint(p.faint, 0xFF))
+                            else Color.parseColor(tint(p.haze, 0xE6))
+                        )
+                    }
+                }
+            }.onFailure { e ->
+                Log.e(TAG, "换题生成失败：${e.message}", e)
+                uiHandler.post {
+                    if (challengeSession !== session) return@post
+                    session.preparing = false
+                    session.switching = false
+                    session.feedback = "题目生成失败，请点击「换一题」重试"
+                    session.feedbackIsError = true
+                }
+            }
         }
     }
 
@@ -3388,6 +3745,9 @@ object LockOverlayManager {
         modeBadgeText = null
         lastForeignKey = ""
         isShowing = false
+        destroyComposeViews()
+        runCatching { overlayComposeOwner?.destroy() }
+        overlayComposeOwner = null
         // 注意：isFriendUnlockMode / friendUnlock* 故意**不清空**——窗口被 ROM
         // 回收后 verifyAttached → show → attachWindow 靠它们恢复朋友验证界面
         // 与输入进度（与 challengeSession 的生存语义一致）；正常退出路径
