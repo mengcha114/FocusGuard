@@ -104,7 +104,10 @@ fun UninstallSection() {
             },
             confirmButton = {
                 TextButton(onClick = { showStopGuardHint = false }) { Text("知道了") }
-            }
+            },
+            modifier = Modifier.liquidPanel(RoundedCornerShape(20.dp), AppTheme.colors.surface),
+            containerColor = dialogGlassColor(AppTheme.colors.surface),
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
@@ -181,7 +184,10 @@ private fun RetentionDialog(
             TextButton(onClick = onCancel) {
                 Text("取消", color = AppTheme.colors.onSurfaceVariant)
             }
-        }
+        },
+        modifier = Modifier.liquidPanel(RoundedCornerShape(20.dp), AppTheme.colors.surface),
+        containerColor = dialogGlassColor(AppTheme.colors.surface),
+        shape = RoundedCornerShape(20.dp)
     )
 }
 
