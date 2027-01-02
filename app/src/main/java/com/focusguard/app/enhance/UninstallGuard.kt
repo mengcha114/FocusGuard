@@ -41,6 +41,8 @@ object UninstallGuard {
         return runCatching {
             val ready = DhizukuEnhancer.isReady() || DhizukuEnhancer.ensureReady(app)
             if (!ready) return@runCatching false
+            // Android 11+：禁止对本应用「强行停止 / 清除数据」（Android 10 上该 API 不可用，返回 false）
+            runCatching { DhizukuEnhancer.setUserControlDisabled(app, true) }
             if (runCatching { DhizukuEnhancer.isUninstallBlocked(app, app.packageName) }.getOrDefault(false)) {
                 return@runCatching true
             }
@@ -66,6 +68,7 @@ object UninstallGuard {
         runCatching {
             if (DhizukuEnhancer.isReady() || DhizukuEnhancer.ensureReady(app)) {
                 DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false)
+                DhizukuEnhancer.setUserControlDisabled(app, false)
             }
         }.onFailure { Log.w(TAG, "解除 Dhizuku 卸载锁失败：${it.message}") }
         runCatching { AdminEnhancer.deactivate(app) }

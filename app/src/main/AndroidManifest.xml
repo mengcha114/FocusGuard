@@ -276,6 +276,12 @@
                 <action android:name="com.focusguard.app.action.GUARDIAN_WAKE" />
             </intent-filter>
         </receiver>
+        <!-- 无 Shizuku 时的第二唤醒通道：ContentProvider.call/query 会拉起主软件进程 -->
+        <provider
+            android:name=".GuardianWakeProvider"
+            android:authorities="${applicationId}.guardianwake"
+            android:exported="true"
+            android:permission="com.focusguard.app.permission.GUARDIAN_BRIDGE" />
 
     </application>
 

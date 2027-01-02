@@ -211,6 +211,7 @@ class GuardianService : Service() {
     }
 
     private fun sendBridge(pkg: String) {
+        // 通道 1：签名权限广播
         runCatching {
             val intent = Intent(ACTION_WAKE).apply {
                 setComponent(ComponentName(pkg, BRIDGE_RECEIVER_CLASS))
@@ -219,6 +220,13 @@ class GuardianService : Service() {
             }
             sendBroadcast(intent)
         }.onFailure { Log.w(TAG, "发送唤醒广播失败($pkg)：${it.message}") }
+        // 通道 2（无 Shizuku 时同样可用）：调用主软件的导出 ContentProvider 拉起进程
+        runCatching {
+            contentResolver.call(
+                android.net.Uri.parse("content://$pkg.guardianwake"),
+                "wake", null, null
+            )
+        }.onFailure { Log.d(TAG, "Provider 唤醒失败($pkg)：${it.message}") }
     }
 
     private fun createChannel() {

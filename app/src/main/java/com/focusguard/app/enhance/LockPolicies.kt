@@ -839,7 +839,8 @@ object LockPolicies {
                 runCatching { DhizukuEnhancer.setStatusBarDisabled(app, false) }.getOrDefault(false)
             ) done += CLEAN_STATUSBAR
             if (CLEAN_USERCONTROL in pending &&
-                runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }.getOrDefault(false)
+                (com.focusguard.app.enhance.UninstallGuard.isProtected(app) ||
+                    runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }.getOrDefault(false))
             ) done += CLEAN_USERCONTROL
             if (CLEAN_UNINSTALL in pending &&
                 (com.focusguard.app.enhance.UninstallGuard.isProtected(app) ||
