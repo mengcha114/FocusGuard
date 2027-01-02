@@ -353,10 +353,7 @@ private fun GuardianScreen(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            "独立安装的辅助守护应用：约每 10 秒检查主软件，使用 Dhizuku 解除主软件的冻结/隐藏，" +
-                "有 Shizuku 时用 shell 命令把主软件守护服务拉回，并通过签名权限广播唤醒主软件。" +
-                "主软件（学段版/通用版）需已安装并开启守护。Android 10 上被「强行停止」的应用" +
-                "任何方式都无法自动拉起（系统限制），请勿用强行停止测试。",
+            "约每 10 秒检查并拉起主软件；有 Shizuku 时自动补回主软件被撤掉的权限。被强行停止的应用无法自动拉起。",
             fontSize = 12.sp,
             lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -404,7 +401,7 @@ private fun GuardianScreen(
             }
             SwitchRow(
                 title = "测试版通道（CI 构建）",
-                hint = "开启后检测 GitHub ci-latest 测试版；关闭后检测正式 Release（GitHub 为主，Gitee 为可选备用下载）",
+                hint = "开启检测 GitHub ci-latest 测试版；关闭检测正式版（GitHub 为主，Gitee 备用）",
                 checked = betaChannel
             ) { v ->
                 betaChannel = v
@@ -446,8 +443,7 @@ private fun GuardianScreen(
                 Text(if (updateChecking) "检测中…" else "检测更新")
             }
             Text(
-                "更新源：GitHub Releases（主）· Gitee update.json（可选备用：tag 与远端一致且含 assets.guardian 时下载优先走 Gitee）· 测试版走 GitHub ci-latest。" +
-                    "每日自动检测一次；发现新版本只弹提示，不会自动下载/安装，需你确认后打开下载链接。",
+                "GitHub 为主更新源，Gitee 仅备用；每日自动检测一次，发现新版本只提示，不会自动安装。",
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

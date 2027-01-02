@@ -65,6 +65,14 @@ class GuardianService : Service() {
         super.onDestroy()
     }
 
+    /** 被划掉最近任务时若用户没主动停止，立即重新拉起自身（系统可能随后清进程，START_STICKY 兜底）。 */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (GuardianPrefs.serviceEnabled(this)) {
+            runCatching { start(applicationContext) }
+        }
+    }
+
     private fun ensureLoop() {
         if (loopJob?.isActive == true) return
         loopJob = scope.launch {
@@ -95,17 +103,26 @@ class GuardianService : Service() {
 
         val installed = installedTargets()
         val shizukuReady = GuardianShizuku.isReady()
+        // 有 Shizuku 时：每 ~30 秒补回主软件被系统/清理工具撤掉的权限（使用情况、悬浮窗、
+        // 后台/待机白名单、电池白名单、通知、WRITE_SECURE_SETTINGS、无障碍写回）
+        if (shizukuReady && tickCount % 3 == 0) {
+            TARGETS.forEach { pkg ->
+                if (pkg in installed) runCatching { restoreMainPermissions(pkg) }
+            }
+        }
         installed.forEach { pkg ->
             if (shizukuReady) {
                 val out = GuardianShizuku.runForOutput("pidof", pkg, timeoutMs = 2_000L)
                 val running = !out.isNullOrBlank() &&
                     out.trim().split(Regex("\\s+")).any { s -> s.isNotEmpty() && s.all(Char::isDigit) }
                 if (!running) {
-                    // LockGuardService 已导出且要求 DUMP 权限，shell 身份可以拉起
+                    // 1) 尝试拉起 LockGuardService；1 秒后进程仍不在 → 2) 用 shell 身份直接拉起主界面
+                    // （shell 的 am start 可拉起处于 stopped 状态的应用；广播可能因 stopped 收不到）
                     GuardianShizuku.runForOutput(
-                        "am", "start-foreground-service", "--user", "0",
-                        "-n", "$pkg/com.focusguard.app.service.LockGuardService",
-                        timeoutMs = 3_000L
+                        "sh", "-c",
+                        "am start-foreground-service --user 0 -n $pkg/com.focusguard.app.service.LockGuardService >/dev/null 2>&1; " +
+                            "sleep 1; pidof $pkg >/dev/null 2>&1 || am start -n $pkg/com.focusguard.app.MainActivity >/dev/null 2>&1",
+                        timeoutMs = 6_000L
                     )
                 }
             }
@@ -149,15 +166,40 @@ class GuardianService : Service() {
             )
             val n = Notification.Builder(this, CHANNEL_UPDATE)
                 .setSmallIcon(R.drawable.ic_stat_guardian)
-                .setContentTitle("守护端有新版本 ${info.tag}")
-                .setContentText("点击查看更新说明（不会自动安装）")
-                .setStyle(Notification.BigTextStyle().bigText(info.notes.ifBlank { "点击查看更新说明" }))
+                .setContentTitle("软件更新")
+                .setContentText("发现新版本 ${info.tag}")
+                .setSilent(true)
+                .setShowWhen(false)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build()
             (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
                 ?.notify(NOTIFY_UPDATE_ID, n)
         }
+    }
+
+    /** 用 Shizuku shell 补回主软件被撤掉的权限（不改变用户配置，只恢复守护所需权限）。 */
+    private fun restoreMainPermissions(pkg: String) {
+        val a11y = "$pkg/com.focusguard.app.access.GuardAccessibilityService"
+        val cmd =
+            "pm enable $pkg >/dev/null 2>&1; " +
+                "pm unsuspend --user 0 $pkg >/dev/null 2>&1; " +
+                "pm unhide $pkg >/dev/null 2>&1; " +
+                "appops set $pkg GET_USAGE_STATS allow >/dev/null 2>&1; " +
+                "appops set $pkg SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; " +
+                "cmd appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1; " +
+                "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; " +
+                "am set-standby-bucket $pkg active >/dev/null 2>&1; " +
+                "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
+                "pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1; " +
+                "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; " +
+                "cur=\$(settings get secure enabled_accessibility_services 2>/dev/null); " +
+                "case \"\$cur\" in *GuardAccessibilityService*) ;; *) " +
+                "if [ \"\$cur\" = \"null\" ] || [ -z \"\$cur\" ]; then " +
+                "settings put secure enabled_accessibility_services '$a11y'; " +
+                "else settings put secure enabled_accessibility_services \"\$cur:$a11y\"; fi; " +
+                "settings put secure accessibility_enabled 1;; esac"
+        GuardianShizuku.runForOutput("sh", "-c", cmd, timeoutMs = 6_000L)
     }
 
     private fun applyKeepAlive() {
@@ -185,13 +227,16 @@ class GuardianService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             nm?.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL, "守护端运行状态", NotificationManager.IMPORTANCE_LOW
+                    CHANNEL, "后台服务", NotificationManager.IMPORTANCE_MIN
                 )
             )
             nm?.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_UPDATE, "守护端更新提示", NotificationManager.IMPORTANCE_DEFAULT
-                )
+                    CHANNEL_UPDATE, "软件更新", NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                }
             )
         }
     }
@@ -203,14 +248,17 @@ class GuardianService : Service() {
             Intent(this, MainActivity::class.java),
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
         )
+        // 通知保持低调：中性标题、不显示内容/时间、静音、仅折叠显示
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_guardian)
-            .setContentTitle("专注卫士守护端")
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentTitle("系统服务")
+            .setContentText("运行中")
             .setContentIntent(pi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setVisibility(Notification.VISIBILITY_SECRET)
             .build()
     }
 
@@ -245,6 +293,7 @@ class GuardianService : Service() {
 
         fun start(context: Context) {
             val app = context.applicationContext
+            GuardianPrefs.setServiceEnabled(app, true)
             val i = Intent(app, GuardianService::class.java).apply { action = ACTION_START }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(i)
@@ -262,6 +311,7 @@ class GuardianService : Service() {
 
         fun stop(context: Context) {
             val app = context.applicationContext
+            GuardianPrefs.setServiceEnabled(app, false)
             runCatching {
                 app.startService(Intent(app, GuardianService::class.java).apply { action = ACTION_STOP })
             }

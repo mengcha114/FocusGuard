@@ -40,15 +40,12 @@
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!-- 不提供桌面图标：仅由主软件「防破解 → 守护端 → 配置」显式组件打开 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.Guardian">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Guardian" />
 
         <service
             android:name=".GuardianService"

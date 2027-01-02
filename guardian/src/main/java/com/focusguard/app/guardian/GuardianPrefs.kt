@@ -26,6 +26,10 @@ object GuardianPrefs {
     fun bootAutostart(c: Context): Boolean = p(c).getBoolean("boot_autostart", true)
     fun setBootAutostart(c: Context, v: Boolean) = p(c).edit().putBoolean("boot_autostart", v).apply()
 
+    /** 守护端服务是否应由系统/被划掉后自动保持运行（用户点停止时置 false）。 */
+    fun serviceEnabled(c: Context): Boolean = p(c).getBoolean("service_enabled", true)
+    fun setServiceEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("service_enabled", v).apply()
+
     /** 更新通道：关闭=正式版（GitHub Release / Gitee 备用），开启=测试版（GitHub ci-latest）。 */
     fun betaChannel(c: Context): Boolean = p(c).getBoolean("beta_channel", false)
     fun setBetaChannel(c: Context, v: Boolean) = p(c).edit().putBoolean("beta_channel", v).apply()

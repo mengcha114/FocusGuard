@@ -13,6 +13,7 @@ class GuardianBootReceiver : BroadcastReceiver() {
             action != "android.intent.action.QUICKBOOT_POWERON"
         ) return
         if (!GuardianPrefs.bootAutostart(context)) return
+        if (!GuardianPrefs.serviceEnabled(context)) return
         runCatching { GuardianService.start(context) }
     }
 }

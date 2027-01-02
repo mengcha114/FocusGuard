@@ -79,7 +79,6 @@ fun LockHardeningCard() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AntiCrackStatusCard(status = defense, onEnable = { showPreset = true })
-        GuardianCompanionCard()
 
         SwitchRow(
             title = "锁机期间冻结娱乐应用",
@@ -353,6 +352,9 @@ fun LockHardeningCard() {
                 color = AppTheme.colors.onBackground.copy(alpha = 0.5f)
             )
         }
+
+        // 防破解区域最下方的低调入口：守护端（测试版，普通用户慎用）
+        GuardianCompanionCard()
 
         // 关闭防破解/硬化开关：先答题（与设置页"放宽限制"同一套 AttemptGuard 规则）
         pendingSecurityOff?.let { apply ->
@@ -798,16 +800,17 @@ private fun isGuardianInstalled(context: android.content.Context): Boolean =
         .getOrDefault(false)
 
 private fun openGuardianApp(context: android.content.Context) {
-    val intent = context.packageManager.getLaunchIntentForPackage(GUARDIAN_PACKAGE)
-    if (intent != null) {
-        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }.onFailure {
-            android.widget.Toast.makeText(context, "无法打开守护端", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    } else {
-        android.widget.Toast.makeText(
-            context, "未找到守护端启动入口，请重新安装", android.widget.Toast.LENGTH_SHORT
-        ).show()
+    // 守护端不显示桌面图标，这里用显式组件打开其配置页
+    val intent = android.content.Intent().apply {
+        setComponent(
+            android.content.ComponentName(
+                GUARDIAN_PACKAGE, "com.focusguard.app.guardian.MainActivity"
+            )
+        )
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        android.widget.Toast.makeText(context, "无法打开守护端，请重新安装", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -911,53 +914,51 @@ private fun GuardianCompanionCard() {
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    // 兜底定时刷新（装完/卸载后无需回到本页也能更新）
     LaunchedEffect(Unit) {
         while (true) {
             delay(2_000L)
             installed = isGuardianInstalled(context)
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f)),
-        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceVariant)
+    // 紧凑一行：不占卡片，放在防破解最下面
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "守护端",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppTheme.colors.onSurface
+                )
+                Text(
+                    "测试版 · 普通用户慎用",
+                    fontSize = 10.sp,
+                    color = AppTheme.colors.error
+                )
+            }
             Text(
-                "守护端（测试版）",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppTheme.colors.onSurface
-            )
-            Text(
-                if (installed) "已安装：独立守护端 APK" else "未安装：内置离线安装（测试版，普通用户慎用）",
-                fontSize = 13.sp,
-                color = if (installed) AppTheme.colors.primary else AppTheme.colors.onSurfaceVariant
-            )
-            Text(
-                "独立安装的辅助守护应用：通过 Dhizuku 解除主软件被冻结/隐藏，通过 Shizuku 拉起主软件守护服务，" +
-                    "并用签名权限广播唤醒主软件。测试功能，普通用户慎用；安装包已内置在本应用中，可离线安装 " +
-                    "（需允许「安装未知应用」）；无法安装时回退到 GitHub 下载。需要与主软件使用同一签名来源，" +
-                    "并自行授予 Dhizuku/Shizuku 权限。Android 10 上被强行停止的软件无法自动拉起。",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                if (installed) "已安装" else "独立辅助应用 · 内置离线安装",
+                fontSize = 10.sp,
                 color = AppTheme.colors.onSurfaceVariant
             )
-            Button(
-                onClick = {
-                    if (installed) openGuardianApp(context) else installGuardianFromAssets(context)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(if (installed) "配置" else "安装守护端")
-            }
+        }
+        androidx.compose.material3.TextButton(
+            onClick = {
+                if (installed) openGuardianApp(context) else installGuardianFromAssets(context)
+            },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.heightIn(min = 36.dp)
+        ) {
+            Text(if (installed) "配置" else "安装", fontSize = 12.sp)
         }
     }
 }
