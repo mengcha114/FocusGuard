@@ -1182,9 +1182,9 @@ class LockGuardService : Service() {
     private fun ensureKeeperBound() {
         // 上一次绑定已死亡（onBindingDied）时先清掉旧连接，再允许重新绑定。
         if (!keeperBindRequested && keeperBinding != null) {
-            val old = keeperBinding
+            val old: ServiceConnection? = keeperBinding
             keeperBinding = null
-            runCatching { unbindService(old) }
+            if (old != null) runCatching { unbindService(old) }
         }
         if (keeperBound || keeperBindRequested) return
         val conn = object : ServiceConnection {

@@ -111,7 +111,7 @@ object LockRecoveryDiagnostics {
                 }
                 addLog(
                     app,
-                    "锁机守护已恢复：中断约 ${secs} 秒后由$source拉起（原因：$reason$fgNote，${if (locked) "锁机中" else "守护中"}）"
+                    "锁机守护已恢复：中断约 ${secs} 秒后由${source}拉起（原因：$reason$fgNote，${if (locked) "锁机中" else "守护中"}）"
                 )
             }
         }.apply { isDaemon = true }.start()

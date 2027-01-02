@@ -710,19 +710,22 @@ class GuardAccessibilityService : AccessibilityService() {
         val text = sb.toString()
         val looksUninstall = cls.contains("Uninstall", ignoreCase = true) ||
             text.contains("卸载") || text.lowercase().contains("uninstall")
+        val looksClearData = text.contains("清除数据") || text.contains("清空数据") ||
+            text.contains("清除全部数据")
         val uninstallerPkg = pkg in uninstallerPackages
         val selfInfoPage = (pkg == "com.android.settings" || pkg.contains("settings", ignoreCase = true)) &&
-            looksUninstall && (text.contains(packageName) || text.contains("专注卫士"))
+            (looksUninstall || looksClearData) &&
+            (text.contains(packageName) || text.contains("专注卫士"))
         if (!((uninstallerPkg && looksUninstall) || selfInfoPage)) return
         val now = System.currentTimeMillis()
         if (now - lastUninstallProtectAt < 1_500L) return
         lastUninstallProtectAt = now
-        Log.d(TAG, "卸载保护：拦截系统卸载入口 $pkg/$cls")
+        Log.d(TAG, "卸载保护：拦截系统卸载/清数据入口 $pkg/$cls")
         runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
         runCatching {
             android.widget.Toast.makeText(
                 this,
-                "专注卫士正在守护中。如要卸载，请打开专注卫士 → 设置最下方「卸载专注卫士」完成确认。",
+                "专注卫士正在守护中。如要卸载或清除数据，请打开专注卫士 → 设置最下方「卸载专注卫士」完成确认。",
                 android.widget.Toast.LENGTH_LONG
             ).show()
         }
