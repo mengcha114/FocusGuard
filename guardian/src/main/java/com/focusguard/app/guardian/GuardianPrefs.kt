@@ -30,6 +30,18 @@ object GuardianPrefs {
     fun serviceEnabled(c: Context): Boolean = p(c).getBoolean("service_enabled", true)
     fun setServiceEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("service_enabled", v).apply()
 
+    /** 最近一次唤醒主软件的尝试（用于界面显示/排查）。 */
+    fun lastWakeAt(c: Context): Long = p(c).getLong("last_wake_at", 0L)
+    fun lastWakePkg(c: Context): String = p(c).getString("last_wake_pkg", "").orEmpty()
+    fun lastWakeResult(c: Context): String = p(c).getString("last_wake_result", "").orEmpty()
+    fun setLastWakeResult(c: Context, at: Long, pkg: String, result: String) {
+        p(c).edit()
+            .putLong("last_wake_at", at)
+            .putString("last_wake_pkg", pkg)
+            .putString("last_wake_result", result)
+            .apply()
+    }
+
     /** 更新通道：关闭=正式版（GitHub Release / Gitee 备用），开启=测试版（GitHub ci-latest）。 */
     fun betaChannel(c: Context): Boolean = p(c).getBoolean("beta_channel", false)
     fun setBetaChannel(c: Context, v: Boolean) = p(c).edit().putBoolean("beta_channel", v).apply()

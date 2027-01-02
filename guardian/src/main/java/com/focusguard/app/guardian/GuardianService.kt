@@ -220,13 +220,38 @@ class GuardianService : Service() {
             }
             sendBroadcast(intent)
         }.onFailure { Log.w(TAG, "发送唤醒广播失败($pkg)：${it.message}") }
-        // 通道 2（无 Shizuku 时同样可用）：调用主软件的导出 ContentProvider 拉起进程
-        runCatching {
-            contentResolver.call(
+        // 通道 2（无 Shizuku 时同样可用）：调用主软件导出 ContentProvider 拉起进程（内部校验同签名）
+        val providerOk = runCatching {
+            val b = contentResolver.call(
                 android.net.Uri.parse("content://$pkg.guardianwake"),
                 "wake", null, null
             )
-        }.onFailure { Log.d(TAG, "Provider 唤醒失败($pkg)：${it.message}") }
+            b != null && b.getBoolean("ok", false)
+        }.getOrDefault(false)
+        var channel = "广播+Provider"
+        if (!providerOk) {
+            // 通道 3：守护端有悬浮窗权限时，可从后台直接拉起主软件透明唤醒页
+            val canOverlay = runCatching {
+                android.provider.Settings.canDrawOverlays(this)
+            }.getOrDefault(false)
+            channel = if (canOverlay) {
+                val started = runCatching {
+                    startActivity(
+                        Intent().setComponent(ComponentName(pkg, "com.focusguard.app.GuardianWakeActivity"))
+                            .addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                            )
+                    )
+                    true
+                }.getOrDefault(false)
+                if (started) "广播+Provider失败→Activity" else "广播+Provider+Activity均失败"
+            } else {
+                "广播+Provider失败(无悬浮窗权限)"
+            }
+        }
+        GuardianPrefs.setLastWakeResult(this, System.currentTimeMillis(), pkg, channel)
     }
 
     private fun createChannel() {

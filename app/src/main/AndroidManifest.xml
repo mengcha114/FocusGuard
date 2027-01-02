@@ -276,12 +276,19 @@
                 <action android:name="com.focusguard.app.action.GUARDIAN_WAKE" />
             </intent-filter>
         </receiver>
-        <!-- 无 Shizuku 时的第二唤醒通道：ContentProvider.call/query 会拉起主软件进程 -->
+        <!-- 无 Shizuku 时的第二唤醒通道：ContentProvider.call/query 会拉起主软件进程（内部按签名校验调用方） -->
         <provider
             android:name=".GuardianWakeProvider"
             android:authorities="${applicationId}.guardianwake"
+            android:exported="true" />
+        <!-- 无 Shizuku 且无悬浮窗时，守护端用悬浮窗权限从后台拉起这个透明页唤醒主软件 -->
+        <activity
+            android:name=".GuardianWakeActivity"
             android:exported="true"
-            android:permission="com.focusguard.app.permission.GUARDIAN_BRIDGE" />
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
     </application>
 

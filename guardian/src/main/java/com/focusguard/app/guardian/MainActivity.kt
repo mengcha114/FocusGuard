@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
                     tickState = refreshTick,
                     onOpenNotificationSettings = { openNotificationSettings() },
                     onRequestBattery = { requestIgnoreBattery() },
+                    onRequestOverlay = { requestOverlayPermission() },
                     onOpenBackground = { openBackgroundKeepAliveSettings() },
                     onOpenApp = { pkg -> openApp(pkg) },
                     onRequestDhizuku = {
@@ -135,6 +136,19 @@ class MainActivity : ComponentActivity() {
             }.onFailure {
                 Toast.makeText(this, "请到系统设置 → 电池里设为不限制", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    private fun requestOverlayPermission() {
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure {
+            Toast.makeText(this, "请到系统设置 → 应用 → 悬浮窗里允许", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -222,6 +236,7 @@ private data class GuardianUiState(
     val shizukuReady: Boolean = false,
     val notifGranted: Boolean = true,
     val batteryIgnored: Boolean = false,
+    val overlayGranted: Boolean = false,
 )
 
 @Composable
@@ -229,6 +244,7 @@ private fun GuardianScreen(
     tickState: androidx.compose.runtime.MutableIntState,
     onOpenNotificationSettings: () -> Unit,
     onRequestBattery: () -> Unit,
+    onRequestOverlay: () -> Unit,
     onOpenBackground: () -> Unit,
     onOpenApp: (String) -> Unit,
     onRequestDhizuku: () -> Unit,
@@ -308,6 +324,7 @@ private fun GuardianScreen(
                 (app.getSystemService(Context.POWER_SERVICE) as? PowerManager)
                     ?.isIgnoringBatteryOptimizations(app.packageName) == true
             }.getOrDefault(false)
+            val overlayOk = runCatching { Settings.canDrawOverlays(app) }.getOrDefault(false)
             GuardianUiState(
                 installed = installed,
                 serviceRunning = GuardianService.isRunning,
@@ -320,6 +337,7 @@ private fun GuardianScreen(
                 shizukuReady = szGranted,
                 notifGranted = notifOk,
                 batteryIgnored = batteryOk,
+                overlayGranted = overlayOk,
             )
         }
         // 后台每日静默检测到的新版本：回到界面时弹一次提示
@@ -374,6 +392,15 @@ private fun GuardianScreen(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            val lastWakeAt = GuardianPrefs.lastWakeAt(context)
+            if (lastWakeAt > 0L) {
+                val secsAgo = ((System.currentTimeMillis() - lastWakeAt) / 1000L).coerceAtLeast(0L)
+                Text(
+                    "上次唤醒：${GuardianPrefs.lastWakePkg(context)} · ${GuardianPrefs.lastWakeResult(context)} · ${secsAgo} 秒前",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Button(
                 onClick = {
                     if (ui.serviceRunning) GuardianService.stop(context) else GuardianService.start(context)
@@ -490,6 +517,13 @@ private fun GuardianScreen(
                 ok = ui.batteryIgnored,
                 actionLabel = "去设置",
                 onAction = onRequestBattery
+            )
+            PermissionRow(
+                title = "悬浮窗（无 Shizuku 时拉起主软件）",
+                state = if (ui.overlayGranted) "已开启" else "未开启（无 Shizuku 时靠它拉起主软件界面）",
+                ok = ui.overlayGranted,
+                actionLabel = "去设置",
+                onAction = onRequestOverlay
             )
             PermissionRow(
                 title = "后台运行 / 自启动",

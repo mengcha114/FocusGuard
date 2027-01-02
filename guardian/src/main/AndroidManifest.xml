@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 无 Shizuku 时：守护端可从后台拉起主软件透明唤醒页 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 仅同签名主软件可接收本应用发出的唤醒广播 -->
     <uses-permission android:name="com.focusguard.app.permission.GUARDIAN_BRIDGE" />
 
