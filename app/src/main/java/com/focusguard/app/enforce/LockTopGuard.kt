@@ -31,6 +31,8 @@ object LockTopGuard {
     private const val TAG = "LockTopGuard"
     private const val PREFS = "lock_top_guard"
     private const val KEY_HIDDEN = "hidden_by_stranger_guard"
+    /** 旧日志格式：锁机防护：<label>（<pkg>）已隐藏(Dhizuku)… */
+    private val HIDDEN_LOG_RE = Regex("""（([A-Za-z0-9_.]+)）已隐藏""")
 
     /** 同一个包要被顶回几次才升级为冻结。 */
     // 锁机期间"什么都不让干"：盖上来第一次就处理，不再给第二次机会
@@ -88,7 +90,8 @@ object LockTopGuard {
             hiddenByUs.add(pkg)
             hiddenPrefs(context).edit()
                 .putStringSet(KEY_HIDDEN, readHidden(context) + pkg)
-                .apply()
+                // 隐藏记录必须同步落盘：锁机中进程被杀后，异步 apply 可能还没写入
+                .commit()
         }
     }
 
@@ -97,8 +100,81 @@ object LockTopGuard {
         readHidden(context) + synchronized(hiddenByUs) { hiddenByUs.toSet() }
 
     fun hiddenCount(context: Context): Int = hiddenPackages(context).size
+
+    /** 从旧版本检测日志里找被隐藏的包；旧版本只在内存记录，升级后会丢。 */
+    private fun hiddenFromLogs(context: Context): Set<String> = runCatching {
+        val out = LinkedHashSet<String>()
+        LogStore(context.applicationContext).getAllLogs().forEach { log ->
+            if (log.reason.contains("已隐藏")) {
+                HIDDEN_LOG_RE.findAll(log.reason).forEach { match ->
+                    val pkg = match.groupValues[1]
+                    if (pkg != context.packageName) out.add(pkg)
+                }
+            }
+        }
+        out
+    }.getOrDefault(emptySet())
+
+    /**
+     * 用设备所有者身份枚举当前真正被隐藏的应用。
+     *
+     * 旧版本把隐藏集合只放在内存里，升级/进程死亡后记录就丢了；仅靠
+     * [hiddenPackages] 看不到这些“孤儿”隐藏应用。这里同时查普通列表和
+     * MATCH_UNINSTALLED_PACKAGES（隐藏应用通常只出现在后者），再用 DPM 逐包确认。
+     */
+    private fun scanHiddenOnDevice(context: Context): Set<String> {
+        if (!runCatching { DhizukuEnhancer.ensureReady(context) }.getOrDefault(false)) {
+            return emptySet()
+        }
+        val pm = context.packageManager
+        val apps = ArrayList<ApplicationInfo>()
+        runCatching { pm.getInstalledApplications(0) }.getOrNull()?.let { apps.addAll(it) }
+        runCatching { pm.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES) }
+            .getOrNull()?.let { apps.addAll(it) }
+        return apps.asSequence()
+            .map { it.packageName }
+            .filter { it != context.packageName }
+            .distinct()
+            .filter { pkg ->
+                runCatching { DhizukuEnhancer.isApplicationHidden(context, pkg) }
+                    .getOrDefault(false)
+            }
+            .toSet()
+    }
+
+    /**
+     * 找回旧版本丢失记录的隐藏应用，合并进持久记录，供 [releaseAll] 恢复。
+     * 不在这里直接恢复，避免锁机进行中误放行；锁机结束/一键解冻再统一解。
+     */
+    fun adoptOrphanHidden(context: Context): Set<String> {
+        val app = context.applicationContext
+        val ready = runCatching { DhizukuEnhancer.ensureReady(app) }.getOrDefault(false)
+        val logged = hiddenFromLogs(app)
+        val scanned = if (ready) scanHiddenOnDevice(app) else emptySet()
+        val merged = (logged + scanned).filter { pkg ->
+            if (!ready) true else runCatching {
+                DhizukuEnhancer.isApplicationHidden(app, pkg)
+            }.getOrDefault(true)
+        }.toSet()
+        if (merged.isEmpty()) return emptySet()
+        synchronized(hiddenByUs) {
+            hiddenByUs.addAll(merged)
+            val all = readHidden(app) + merged
+            hiddenPrefs(app).edit().putStringSet(KEY_HIDDEN, all).commit()
+        }
+        Log.d(TAG, "找回 ${merged.size} 个旧版本遗留的隐藏应用记录")
+        return merged
+    }
+
+    private fun isLockActive(context: Context): Boolean = runCatching {
+        val state = com.focusguard.app.data.LockState(context)
+        state.isLocked && state.shouldBlockNow
+    }.getOrDefault(false)
+
     @Volatile private var failCount = 0
     @Volatile private var failUntil = 0L
+    /** 每次锁机结束递增，阻止已经排队的隐藏动作在解锁后继续生效。 */
+    @Volatile private var releaseGeneration = 0
 
     /**
      * 冻结 / 隐藏 / 代点强行停止全是阻塞 Binder 调用（Dhizuku、Shizuku、AMS）。
@@ -152,6 +228,9 @@ object LockTopGuard {
     fun onForeignAboveLock(context: Context, pkg: String): Boolean {
         val app = context.applicationContext
         if (!com.focusguard.app.data.Settings(app).strangerGuard) return false
+        // 解锁后可能还有排队的窗口事件；不能再对应用动手，否则会留下
+        // “锁机结束才被隐藏”的应用。
+        if (!isLockActive(app)) return false
         if (isProtected(app, pkg)) return false
         val now = System.currentTimeMillis()
         if (now < failUntil) return false
@@ -163,13 +242,15 @@ object LockTopGuard {
         if (frozenByUs.size >= MAX_FREEZE_PER_LOCK) return true
 
         val assistant = pkg in ASSISTANTS
-        actionExecutor.execute { upgrade(app, pkg, assistant) }
+        val generation = releaseGeneration
+        actionExecutor.execute { upgrade(app, pkg, assistant, generation) }
         // 先让调用方立刻把锁机页顶回来，冻结在后台稍后生效
         return false
     }
 
     /** 后台线程：真正执行限制动作。 */
-    private fun upgrade(app: Context, pkg: String, assistant: Boolean) {
+    private fun upgrade(app: Context, pkg: String, assistant: Boolean, generation: Int) {
+        if (generation != releaseGeneration || !isLockActive(app)) return
         // 顺序很重要：先让「悬浮窗真正消失」，再防它复活。
         // setPackagesSuspended 只是挂起（不可再启动），不会杀已运行进程 ——
         // 只用它就会出现「日志说已冻结、画面还在」的假成功。
@@ -185,11 +266,18 @@ object LockTopGuard {
         }
 
         // ② Dhizuku（Device Owner）：隐藏会让系统回收进程
+        if (generation != releaseGeneration || !isLockActive(app)) return
         if (runCatching { DhizukuEnhancer.setApplicationHidden(app, setOf(pkg), true) }
                 .getOrDefault(false)
         ) {
+            // 隐藏成功就立刻记账：之前只有“进程确认不在运行”才记住，
+            // 进程还活着时走后续挂起，隐藏就没记录，解锁后永远找不回来。
+            if (generation != releaseGeneration || !isLockActive(app)) {
+                runCatching { DhizukuEnhancer.setApplicationHidden(app, setOf(pkg), false) }
+                return
+            }
+            rememberHidden(app, pkg)
             if (com.focusguard.app.enhance.ShizukuEnhancer.isRunning(pkg) != true) {
-                rememberHidden(app, pkg)
                 report(app, pkg, "已隐藏(Dhizuku)：应用已从系统移除，锁机结束自动恢复")
                 return
             }
@@ -197,6 +285,7 @@ object LockTopGuard {
         }
 
         // ③ 挂起：只保证「不会再启动」，单独使用不再谎报「已冻结」
+        if (generation != releaseGeneration || !isLockActive(app)) return
         val frozen = runCatching { LockPolicies.suspendBlock(app, pkg) }.getOrDefault(false)
         if (frozen) {
             frozenByUs.add(pkg)
@@ -223,6 +312,8 @@ object LockTopGuard {
     /** 锁机结束 / 服务销毁：把本机制加的冻结与隐藏全部还原。 */
     fun releaseAll(context: Context) {
         val app = context.applicationContext
+        // 先让排队中的 upgrade 失效，再恢复；否则它可能在恢复之后才隐藏。
+        releaseGeneration++
         val frozen = synchronized(frozenByUs) { frozenByUs.toList() }
         val hidden = hiddenPackages(app)
         frozen.forEach { pkg -> runCatching { LockPolicies.releaseBlock(app, pkg) } }
@@ -241,7 +332,7 @@ object LockTopGuard {
             synchronized(hiddenByUs) {
                 hiddenByUs.clear()
                 hiddenByUs.addAll(left)
-                hiddenPrefs(app).edit().putStringSet(KEY_HIDDEN, left).apply()
+                hiddenPrefs(app).edit().putStringSet(KEY_HIDDEN, left).commit()
             }
         }
         if (frozen.isNotEmpty() || hidden.isNotEmpty()) {

@@ -73,7 +73,7 @@ fun FaqScreen(onBack: () -> Unit) {
                         when {
                             title == "如果软件未解冻怎么办" -> {
                                 Text(
-                                    "锁机结束后，被冻结的应用会自动解冻。如果还有应用打不开，点下面按钮一次性解开全部。",
+                                    "锁机结束后，被冻结的应用会自动解冻；被陌生人守卫隐藏的应用也会恢复。如果还有应用打不开，点下面按钮一次性解开全部（需要 Dhizuku 就绪）。",
                                     fontSize = 12.sp,
                                     color = AppTheme.colors.onSurfaceVariant
                                 )

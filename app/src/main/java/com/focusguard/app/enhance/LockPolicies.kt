@@ -877,6 +877,9 @@ object LockPolicies {
     /** 锁机结束：撤销全部限制、解冻应用。失败的项保留记录，下次服务启动再试。 */
     fun onLockEnd(context: Context) {
         val app = context.applicationContext
+        // 旧版本隐藏记录只在内存，升级后成了“孤儿”；先从日志/设备扫描找回，
+        // 再由 releaseAll 统一恢复，避免锁机结束仍留下隐藏应用。
+        runCatching { com.focusguard.app.enforce.LockTopGuard.adoptOrphanHidden(app) }
         // 陌生人守卫加的冻结/隐藏先还原（它记的是自己那一份，引用计数在内部处理）
         runCatching { com.focusguard.app.enforce.LockTopGuard.releaseAll(app) }
         // 释放"锁机期间新增"的持久冻结（AI 执法/工具冻结）：主题中心这类被误判成
@@ -1028,6 +1031,25 @@ object LockPolicies {
         }.getOrDefault(false)
     }
 
+    private val TEMP_SUSPEND_LOG_RE = Regex("""（([A-Za-z0-9_.]+)）已挂起""")
+
+    /**
+     * 从日志里找旧版本/记录丢失的“临时挂起”应用（陌生人守卫的 已挂起(Dhizuku)）。
+     * 不包含应用封锁或 AI 手动冻结，避免自动解冻误放行用户有意保留的冻结。
+     */
+    private fun temporarySuspendedFromLogs(context: Context): Set<String> = runCatching {
+        val out = LinkedHashSet<String>()
+        com.focusguard.app.data.LogStore(context.applicationContext).getAllLogs().forEach { log ->
+            if (log.reason.contains("已挂起")) {
+                TEMP_SUSPEND_LOG_RE.findAll(log.reason).forEach { match ->
+                    val pkg = match.groupValues[1]
+                    if (pkg != context.packageName) out.add(pkg)
+                }
+            }
+        }
+        out.filter { stillSuspended(context, setOf(it)) }.toSet()
+    }.getOrDefault(emptySet())
+
     /** 未锁机时的低频重试：仍有冻结记录就再试，成功才清记录。 */
     fun retryUnfreeze(context: Context) {
         val app = context.applicationContext
@@ -1035,12 +1057,23 @@ object LockPolicies {
         // adb 开关若因 Dhizuku 短暂不可用没恢复，这里补一次（不能一直关着）
         runCatching { restoreShellLock(app, p) }
         val suspended = p.getStringSet(KEY_SUSPENDED, emptySet()).orEmpty()
-        if (suspended.isEmpty()) return
-        if (unfreezeAll(app, p, suspended)) {
-            p.edit().putStringSet(KEY_SUSPENDED, emptySet()).putString(KEY_SUSPENDED_BY, "").commit()
-            Log.d(TAG, "残留冻结已解除 ${suspended.size} 个")
-        } else {
-            Log.w(TAG, "仍有 ${suspended.size} 个应用处于冻结，稍后重试")
+        if (suspended.isNotEmpty()) {
+            if (unfreezeAll(app, p, suspended)) {
+                p.edit().putStringSet(KEY_SUSPENDED, emptySet()).putString(KEY_SUSPENDED_BY, "").commit()
+                Log.d(TAG, "残留冻结已解除 ${suspended.size} 个")
+            } else {
+                Log.w(TAG, "仍有 ${suspended.size} 个应用处于冻结，稍后重试")
+            }
+        }
+        // 陌生人守卫的记录可能随升级/进程死亡丢失，但日志或真实挂起状态还在。
+        // 只恢复日志里明确是“已挂起(Dhizuku)”的临时挂起，不动手动冻结。
+        val orphan = temporarySuspendedFromLogs(app) - suspended
+        if (orphan.isNotEmpty()) {
+            DhizukuEnhancer.setPackagesSuspended(app, orphan, false)
+            ShizukuEnhancer.suspendPackages(orphan, false)
+            val left = orphan.filter { stillSuspended(app, setOf(it)) }.toSet()
+            if (left.isEmpty()) Log.d(TAG, "找回并解除 ${orphan.size} 个遗留的陌生人守卫挂起")
+            else Log.w(TAG, "仍有 ${left.size} 个遗留挂起未解，稍后重试：$left")
         }
     }
 
@@ -1166,6 +1199,9 @@ object LockPolicies {
      */
     fun forceUnfreezeAllSuspended(context: Context): Pair<Int, Int> {
         val app = context.applicationContext
+        // 旧版本陌生人守卫的隐藏记录只在内存，升级/进程死亡后会丢。
+        // 先从日志和设备扫描把它们找回归档，下面 releaseAll 才能真正恢复。
+        runCatching { com.focusguard.app.enforce.LockTopGuard.adoptOrphanHidden(app) }
         // 冻结和隐藏都要处理：被「隐藏」的应用不在 suspendedOnDevice 里，
         // 之前这里只解挂起，所以陌生人守卫/破解工具隐藏过的应用会留下。
         val hiddenBefore = runCatching { CrackGuard.hiddenCount(app) }.getOrDefault(0) +
@@ -1176,14 +1212,22 @@ object LockPolicies {
         // 并且在这里统一恢复（同时处理它记在 KEY_BLOCK_FROZEN 里的挂起）。
         runCatching { com.focusguard.app.enforce.LockTopGuard.releaseAll(app) }
         runCatching { CrackGuard.revertHide(app) }
-        val targets = suspendedOnDevice(app)
+        val p = prefs(app)
+        // 即使系统列表暂时看不到挂起应用，也把三份持久记录和旧日志里的包名一起试，
+        // 避免清掉记录后应用还冻着。
+        val recorded = p.getStringSet(KEY_SUSPENDED, emptySet()).orEmpty() +
+            p.getStringSet(KEY_PERSIST, emptySet()).orEmpty() +
+            p.getStringSet(KEY_BLOCK_FROZEN, emptySet()).orEmpty()
+        val targets = (suspendedOnDevice(app) + temporarySuspendedFromLogs(app) + recorded).distinct()
+        val before = targets.filter { stillSuspended(app, setOf(it)) }
         if (targets.isNotEmpty()) {
             DhizukuEnhancer.setPackagesSuspended(app, targets, false)
             ShizukuEnhancer.suspendPackages(targets, false)
         }
-        val left = suspendedOnDevice(app)
+        val left = (suspendedOnDevice(app) + targets).distinct()
+            .filter { stillSuspended(app, setOf(it)) }
         if (left.isEmpty()) {
-            prefs(app).edit()
+            p.edit()
                 .putStringSet(KEY_SUSPENDED, emptySet()).putString(KEY_SUSPENDED_BY, "")
                 .putStringSet(KEY_PERSIST, emptySet()).putString(KEY_PERSIST_BY, "")
                 .putStringSet(KEY_BLOCK_FROZEN, emptySet()).putString(KEY_BLOCK_FROZEN_BY, "")
@@ -1194,7 +1238,7 @@ object LockPolicies {
                 com.focusguard.app.enforce.LockTopGuard.hiddenCount(app)
             }.getOrDefault(0)
         val hiddenFreed = (hiddenBefore - hiddenLeft).coerceAtLeast(0)
-        val suspendedFreed = (targets.size - left.size).coerceAtLeast(0)
+        val suspendedFreed = (before.size - left.size).coerceAtLeast(0)
         return (suspendedFreed + hiddenFreed) to (left.size + hiddenLeft)
     }
 

@@ -900,7 +900,21 @@ class LockGuardService : Service() {
         // 下次服务启动，而前台服务常年活着 ⇒ 用户看到「到点了应用还冻着」。
         // 每 ~20 秒重试一次，直到 PackageManager 验证确认解开。
         if (!lockedNow && tickCount % 66 == 0) {
+            val adoptHidden = tickCount % 1980 == 0
             Thread {
+                // 陌生人守卫的隐藏记录以前只在内存；每 ~10 分钟做一次孤儿找回，
+                // 每 ~20 秒重试恢复，包括 Dhizuku 晚就绪的场景。
+                if (adoptHidden) {
+                    runCatching {
+                        com.focusguard.app.enforce.LockTopGuard
+                            .adoptOrphanHidden(applicationContext)
+                    }
+                }
+                if (!com.focusguard.app.data.LockState(applicationContext).isLocked) {
+                    runCatching {
+                        com.focusguard.app.enforce.LockTopGuard.releaseAll(applicationContext)
+                    }
+                }
                 runCatching { com.focusguard.app.enhance.LockPolicies.retryUnfreeze(applicationContext) }
             }.start()
         }
