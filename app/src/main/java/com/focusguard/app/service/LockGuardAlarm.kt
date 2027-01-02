@@ -163,6 +163,18 @@ object LockGuardAlarm {
                 // 无障碍被 ROM 关闭后自动写回（需 WRITE_SECURE_SETTINGS；无权限时静默跳过）
                 runCatching { com.focusguard.app.util.AccessibilityKeeper.ensure(appCtx) }
 
+                // 闹钟发现守护服务不在（进程/服务被清理）：记一条中断诊断，恢复时在 onCreate 补耗时。
+                // 只在本机已有心跳记录（说明之前确实在守护）时记，避免开机首拍误报。
+                if (!LockGuardService.isRunning &&
+                    com.focusguard.app.util.Heartbeat.read(appCtx) != null
+                ) {
+                    runCatching {
+                        com.focusguard.app.util.LockRecoveryDiagnostics.onGuardDown(
+                            appCtx, "自愈闹钟发现守护服务未运行"
+                        )
+                    }
+                }
+
                 // 守护中但未锁机：进程被划掉后由闹钟把检测链路拉回来。
                 // 此前这里直接 return，守护态只剩同生共死的 :keeper 进程和 15 分钟一次的
                 // WorkManager，划掉最近任务后监视会直接停掉。

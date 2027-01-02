@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 仅同签名主软件可接收本应用发出的唤醒广播 -->
+    <uses-permission android:name="com.focusguard.app.permission.GUARDIAN_BRIDGE" />
+
+    <!-- 仅同签名主软件可控制守护端停止（卸载前清理） -->
+    <permission
+        android:name="com.focusguard.app.guardian.permission.CONTROL"
+        android:protectionLevel="signature" />
+
+    <queries>
+        <package android:name="com.focusguard.app" />
+        <package android:name="com.focusguard.app.general" />
+        <package android:name="moe.shizuku.manager" />
+        <package android:name="com.rosan.dhizuku" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_guardian"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_guardian"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Guardian">
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Guardian">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".GuardianService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <receiver
+            android:name=".GuardianBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".GuardianControlReceiver"
+            android:exported="true"
+            android:permission="com.focusguard.app.guardian.permission.CONTROL">
+            <intent-filter>
+                <action android:name="com.focusguard.app.guardian.action.STOP" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

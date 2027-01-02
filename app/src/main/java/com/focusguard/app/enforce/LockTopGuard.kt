@@ -71,6 +71,36 @@ object LockTopGuard {
         "com.samsung.android.bixby.agent", "com.samsung.android.bixby.voiceinput"
     )
 
+    /**
+     * 已知的系统管家 / 安全清理软件：锁机期间只顶回锁机页，**不冻结、不隐藏、不代点强行停止**。
+     * 它们是系统组件/安全软件，动它们既无授权也容易误伤系统功能，而且和「不反制安全软件」的
+     * 定位冲突；防止其干扰靠的是无障碍立即顶回锁机页，而不是去停掉它们。
+     * 用精确包名，不用泛化关键词，避免误伤普通系统组件。
+     */
+    private val TOP_BACK_ONLY = setOf(
+        "com.huawei.systemmanager",            // 华为手机管家
+        "com.hihonor.systemmanager",           // 荣耀系统管家
+        "com.miui.securitycenter",             // 小米安全中心
+        "com.miui.securitycore",
+        "com.lbe.security.miui",
+        "com.coloros.safecenter",              // OPPO / 一加
+        "com.oplus.safecenter",
+        "com.coloros.oppoguardelf",
+        "com.oplus.oppoguardelf",
+        "com.vivo.permissionmanager",          // vivo / iQOO
+        "com.iqoo.secure",
+        "com.vivo.appfilter",
+        "com.samsung.android.lool",            // 三星智能管理器
+        "com.samsung.android.sm_cn",
+        "com.tencent.qqpimsecure",             // 腾讯手机管家
+        "com.tencent.qqpim",
+        "com.qihoo360.mobilesafe",             // 360 手机卫士
+        "com.kingsoft.shiyou.kingsoft",        // 金山手机卫士
+        "com.cleanmaster.mguard_cn"            // 猎豹清理大师
+    )
+
+    private val topBackOnlyLoggedAt = ConcurrentHashMap<String, Long>()
+
     @Volatile private var strikes = ConcurrentHashMap<String, Int>()
     @Volatile private var lastActionAt = ConcurrentHashMap<String, Long>()
     private val frozenByUs =
@@ -232,6 +262,15 @@ object LockTopGuard {
         // “锁机结束才被隐藏”的应用。
         if (!isLockActive(app)) return false
         if (isProtected(app, pkg)) return false
+        if (pkg in TOP_BACK_ONLY) {
+            // 系统管家 / 安全软件：只交回调用方顶回，不进入冻结/隐藏/强停队列
+            val t = System.currentTimeMillis()
+            if (t - (topBackOnlyLoggedAt[pkg] ?: 0L) > 30_000L) {
+                topBackOnlyLoggedAt[pkg] = t
+                report(app, pkg, "锁机期间出现（系统管家/安全软件）：只顶回锁机页，不冻结、不隐藏")
+            }
+            return false
+        }
         val now = System.currentTimeMillis()
         if (now < failUntil) return false
         if (now - (lastActionAt[pkg] ?: 0L) < PER_PKG_COOLDOWN_MS) return true
@@ -341,6 +380,7 @@ object LockTopGuard {
         frozenByUs.clear()
         strikes.clear()
         lastActionAt.clear()
+        topBackOnlyLoggedAt.clear()
         failCount = 0
         failUntil = 0L
     }

@@ -437,6 +437,18 @@ object DhizukuEnhancer {
         }
     }
 
+    /** 当前是否由 Dhizuku 设备所有者阻止卸载该包（用于卸载保护状态恢复/验证）。 */
+    fun isUninstallBlocked(context: Context, pkg: String): Boolean = try {
+        if (!ensureReady(context)) false else {
+            val dpm = wrappedDpm
+            val comp = ownerComponent
+            if (dpm == null || comp == null) false else dpm.isUninstallBlocked(comp, pkg)
+        }
+    } catch (e: Throwable) {
+        Log.w(TAG, "查询 isUninstallBlocked($pkg) 失败：${e.message}")
+        false
+    }
+
     /**
      * 锁机期间禁止用户「强行停止 / 清除数据」本应用（Android 11+ Device Owner 能力）。
      * 多数 ROM 的一键清理也会跳过受控应用——堵住「清后台 = 终止锁机」。

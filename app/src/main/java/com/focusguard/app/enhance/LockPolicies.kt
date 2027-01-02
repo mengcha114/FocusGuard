@@ -842,9 +842,10 @@ object LockPolicies {
                 runCatching { DhizukuEnhancer.setUserControlDisabled(app, false) }.getOrDefault(false)
             ) done += CLEAN_USERCONTROL
             if (CLEAN_UNINSTALL in pending &&
-                runCatching {
-                    DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false)
-                }.getOrDefault(false)
+                (com.focusguard.app.enhance.UninstallGuard.isProtected(app) ||
+                    runCatching {
+                        DhizukuEnhancer.setUninstallBlocked(app, app.packageName, false)
+                    }.getOrDefault(false))
             ) done += CLEAN_UNINSTALL
             if (CLEAN_NOTIF_PERM in pending &&
                 runCatching {

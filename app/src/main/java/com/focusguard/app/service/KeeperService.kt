@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -17,7 +18,7 @@ import com.focusguard.app.util.Heartbeat
 /**
  * 双进程守护：独立 `:keeper` 进程。
  *
- * 只在锁机期间运行（解锁后由 LockPolicies.onLockEnd 停掉）。
+ * 锁机或守护期间运行（解锁且停止守护后停止）。
  * 每 5 秒看一次主进程心跳文件：超过 6 秒没更新（主进程被杀）就发广播，
  * 让主进程的 [KeeperReviveReceiver] 把锁机守护拉回来；主进程若还活着，广播也会触发一次自愈。
  *
@@ -53,7 +54,9 @@ class KeeperService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    /** 返回一个 Binder，让主进程能用 BIND_IMPORTANT 绑定本服务、提高 :keeper 的 OOM 优先级。 */
+    private val binder = Binder()
+    override fun onBind(intent: Intent?): IBinder? = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundSafely()

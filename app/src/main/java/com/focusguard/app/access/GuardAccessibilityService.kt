@@ -358,6 +358,10 @@ class GuardAccessibilityService : AccessibilityService() {
             }
         }
 
+        // 卸载保护（守护中/停止守护后，直到用户走完卸载确认流程）：拦截系统卸载界面。
+        // 必须在锁机早退之前判断，否则守护态（未锁机）时不会生效。
+        runCatching { handleUninstallProtection(event) }
+
         val state = lockState ?: return
         if (!state.isLocked) return
 
@@ -685,6 +689,54 @@ class GuardAccessibilityService : AccessibilityService() {
     private fun isLockActive(): Boolean = runCatching {
         com.focusguard.app.data.LockState(this).shouldBlockNow
     }.getOrDefault(false)
+
+    @Volatile
+    private var lastUninstallProtectAt = 0L
+
+    /**
+     * 守护期间的卸载保护：用户从系统设置/安装器卸载本应用时顶回首页并提示走
+     * 「设置 → 最下方 卸载专注卫士」确认流程。只拦「卸载」界面，不拦安装包界面
+     * （否则会挡住守护端 APK 安装/更新）；锁机中由原有 uninstallEntryPackages 逻辑处理。
+     */
+    private fun handleUninstallProtection(event: AccessibilityEvent) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (!com.focusguard.app.enhance.UninstallGuard.isProtected(this)) return
+        if (isLockActive()) return
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg == packageName) return
+        val cls = event.className?.toString().orEmpty()
+        val sb = StringBuilder()
+        for (i in 0 until event.text.size) sb.append(event.text[i]).append(' ')
+        val text = sb.toString()
+        val looksUninstall = cls.contains("Uninstall", ignoreCase = true) ||
+            text.contains("卸载") || text.lowercase().contains("uninstall")
+        val uninstallerPkg = pkg in uninstallerPackages
+        val selfInfoPage = (pkg == "com.android.settings" || pkg.contains("settings", ignoreCase = true)) &&
+            looksUninstall && (text.contains(packageName) || text.contains("专注卫士"))
+        if (!((uninstallerPkg && looksUninstall) || selfInfoPage)) return
+        val now = System.currentTimeMillis()
+        if (now - lastUninstallProtectAt < 1_500L) return
+        lastUninstallProtectAt = now
+        Log.d(TAG, "卸载保护：拦截系统卸载入口 $pkg/$cls")
+        runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
+        runCatching {
+            android.widget.Toast.makeText(
+                this,
+                "专注卫士正在守护中。如要卸载，请打开专注卫士 → 设置最下方「卸载专注卫士」完成确认。",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private val uninstallerPackages = listOf(
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.miui.packageinstaller",
+        "com.huawei.packageinstaller",
+        "com.oplus.packageinstaller",
+        "com.vivo.packageinstaller",
+        "com.android.permissioncontroller"
+    )
 
     private fun handleWindowStateChanged(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return

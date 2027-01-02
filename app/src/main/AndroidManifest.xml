@@ -2,11 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- 仅同签名守护端 APK 可用于唤醒主软件（GuardianBridgeReceiver） -->
+    <permission
+        android:name="com.focusguard.app.permission.GUARDIAN_BRIDGE"
+        android:protectionLevel="signature" />
+    <!-- 主软件卸载前通知同签名守护端停止 -->
+    <uses-permission android:name="com.focusguard.app.guardian.permission.CONTROL" />
+
     <!-- Screen capture -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- 锁机守护前台服务（Android 14+ 要求声明具体类型） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 守护期间短时 CPU 唤醒锁：保证熄屏/Doze 下检测与巡检仍按计划执行 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 无障碍被 ROM 关闭后自动写回（参考 DSH Go A11yKeeper）；需一次性 pm grant 或 Shizuku 授权 -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -27,6 +36,9 @@
 
     <!-- Boot completed for auto-start -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- 内置离线安装守护端 APK（android.intent.action.VIEW + FileProvider） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     
     <!-- Battery optimization -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -254,6 +266,16 @@
         <receiver
             android:name=".service.MemoReminderReceiver"
             android:exported="false" />
+
+        <!-- 独立守护端 APK 的唤醒入口（签名权限保护，同签名守护端才能发送） -->
+        <receiver
+            android:name=".GuardianBridgeReceiver"
+            android:exported="true"
+            android:permission="com.focusguard.app.permission.GUARDIAN_BRIDGE">
+            <intent-filter>
+                <action android:name="com.focusguard.app.action.GUARDIAN_WAKE" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

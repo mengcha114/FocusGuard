@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -149,6 +151,11 @@ class LockGuardService : Service() {
     /** 媒体键抢占开关状态（与 AudioManager 注册同步）。 */
     private var mediaButtonRegistered = false
 
+    /** 绑定 :keeper 的连接状态；绑定后 :keeper 获得 BIND_IMPORTANT 的 OOM 优先级。 */
+    @Volatile private var keeperBinding: ServiceConnection? = null
+    @Volatile private var keeperBindRequested = false
+    @Volatile private var keeperBound = false
+
     /** 心跳存储（SharedPreferences 同步写，进程重建后仍可读）。 */
     private val heartbeatPrefs by lazy {
         getSharedPreferences("focus_guard_heartbeat", Context.MODE_PRIVATE)
@@ -274,6 +281,10 @@ class LockGuardService : Service() {
         lockState = LockState(this)
         usageRuleStore = UsageRuleStore.shared(this)
         Log.d(TAG, "锁机守护服务已创建")
+        // 若之前记录过「守护中断」，这里补一条「已恢复 + 耗时」诊断日志
+        runCatching {
+            com.focusguard.app.util.LockRecoveryDiagnostics.onGuardUp(applicationContext, "守护服务重建")
+        }
 
         // ── 强制停止检测：服务每次复活都比对上次心跳 ──
         // 正常重启（划后台自恢复等）间隔 <2s；被「强行停止」后闹钟/看门狗
@@ -735,6 +746,13 @@ class LockGuardService : Service() {
         // 保活开关：锁机中，或仍处于守护态（不只是锁机）
         val keepAliveActive = lockState.isLocked ||
             com.focusguard.app.data.Settings(this).guardEnabled
+        // 亮屏时 CPU 可能进入 Doze，协程 delay 与 300ms 巡检会被推迟；
+        // 守护/锁机期间且屏幕亮着才持短时 PARTIAL_WAKE_LOCK（熄屏检测本来按
+        // SmartScheduler.OFF_SECONDS 暂停，整夜持锁只会白耗电）。停止守护或
+        // 锁机结束/熄屏后下一拍即释放。
+        val screenOn = com.focusguard.app.util.ScreenState.isInteractive(this)
+        runCatching { com.focusguard.app.util.GuardWakeLock.update(this, keepAliveActive && screenOn) }
+        if (!keepAliveActive) releaseKeeperBinding()
         // 主进程心跳（每 ~3 秒）：:keeper 靠它判断主进程被杀
         if (tickCount % 10 == 0) com.focusguard.app.util.Heartbeat.touch(this, keepAliveActive)
                 // 守护态下每 ~10s 看一次监控服务是否还需要恢复
@@ -750,8 +768,15 @@ class LockGuardService : Service() {
                 }
         // 双向互拉 & 看门狗自愈：只在锁机中启动/重建，避免解锁后反复拉起又被自停（竞态）
         if (tickCount % 100 == 0) {
+            val guardOn = com.focusguard.app.data.Settings(this).guardEnabled
+            Thread {
+                // 卸载保护重试（守护中/停止守护后都保持）+ 真实守护统计累加
+                runCatching { com.focusguard.app.enhance.UninstallGuard.onGuardTick(applicationContext, guardOn) }
+                runCatching { com.focusguard.app.data.GuardStatsStore.tick(applicationContext, guardOn) }
+            }.start()
             if (keepAliveActive) {
                 com.focusguard.app.service.KeeperService.start(this)
+                ensureKeeperBound()
                 // Shizuku/Root 命令等 IPC 不能放主线程（会卡住 300ms 巡检甚至 ANR）
                 Thread {
                     runCatching { com.focusguard.app.util.GuardShellWatchdog.ensure(this) }
@@ -1151,6 +1176,58 @@ class LockGuardService : Service() {
     }
 
     /**
+     * 绑定 :keeper（BIND_AUTO_CREATE|BIND_IMPORTANT），让 :keeper 作为客户端绑定获得
+     * 更高的 OOM 优先级、减少被 LMK 先清掉。绑定失败不影响原有启动/心跳逻辑。
+     */
+    private fun ensureKeeperBound() {
+        // 上一次绑定已死亡（onBindingDied）时先清掉旧连接，再允许重新绑定。
+        if (!keeperBindRequested && keeperBinding != null) {
+            val old = keeperBinding
+            keeperBinding = null
+            runCatching { unbindService(old) }
+        }
+        if (keeperBound || keeperBindRequested) return
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                keeperBound = true
+                keeperBindRequested = false
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                keeperBound = false
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                keeperBound = false
+                // 绑定已经死了，下次巡检允许重新 bind；旧连接在 ensureKeeperBound 里清掉。
+                keeperBindRequested = false
+            }
+        }
+        keeperBinding = conn
+        keeperBindRequested = true
+        val ok = runCatching {
+            bindService(
+                Intent(this, KeeperService::class.java),
+                conn,
+                Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
+            )
+        }.getOrDefault(false)
+        if (!ok) {
+            keeperBinding = null
+            keeperBindRequested = false
+        }
+    }
+
+    /** 停止守护时解除对 :keeper 的绑定，否则 BIND_AUTO_CREATE 会让它连同通知一直活着。 */
+    private fun releaseKeeperBinding() {
+        val conn = keeperBinding
+        keeperBinding = null
+        keeperBindRequested = false
+        keeperBound = false
+        if (conn != null) runCatching { unbindService(conn) }
+    }
+
+    /**
      * 对某个候选前台应用执行硬封锁判定，命中并拉起封锁页时返回 true。
      *
      * B1.「仅锁该软件」临时封锁（AI 执法下发）：打开即挡，直到截止时间；
@@ -1225,6 +1302,17 @@ class LockGuardService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        // 非用户主动停止且仍处于守护/锁机：记录中断诊断（恢复时在 onCreate 补耗时）
+        runCatching {
+            if (!stoppedByUser && (lockState.isLocked ||
+                    com.focusguard.app.data.Settings(applicationContext).guardEnabled)) {
+                com.focusguard.app.util.LockRecoveryDiagnostics.onGuardDown(
+                    applicationContext, "守护服务被销毁（非用户停止）"
+                )
+            }
+        }
+        // 解除 :keeper 绑定；不解除会在服务销毁后留下 ServiceConnection。
+        releaseKeeperBinding()
         // 服务销毁时回收锁机限制与冻结（含用户主动「停止守护」的场景），
         // 避免限制残留到下次启动才清理。
         // 必须放后台线程：收尾会走 Dhizuku/Shizuku Binder IPC，在 onDestroy 主线程同步做会卡 ANR
@@ -1243,6 +1331,7 @@ class LockGuardService : Service() {
         }.getOrDefault(false)
         if (!stillGuarding && !destroyLocked) {
             runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(false) }
+            runCatching { com.focusguard.app.util.GuardWakeLock.release() }
             try {
                 LockGuardAlarm.cancel(applicationContext)
             } catch (e: Exception) {

@@ -694,11 +694,21 @@ class MonitorService : Service() {
         runCatching { settings.projectionRestoreCount = 0 }
         isRunning = true
         consecutiveViolations = 0
+        // 守护开始：开启卸载保护（停止守护后仍保留，直到用户走完卸载确认流程）；
+        // 同时记一次真实守护统计（用于卸载挽留展示）。
+        runCatching { com.focusguard.app.enhance.UninstallGuard.enable(this) }
+        runCatching { com.focusguard.app.data.GuardStatsStore.onGuardStarted(this) }
         // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）
         runCatching { com.focusguard.app.util.Heartbeat.touch(this, true) }
         runCatching { com.focusguard.app.service.KeeperService.start(this) }
         // 静音音频保活：守护期间循环播放 1 秒静音，降低被国产 ROM 清后台的概率
         runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(true) }
+        // 亮屏守护时短时 WakeLock；熄屏后检测会进入省电节奏，不持有（避免整夜唤醒）
+        runCatching {
+            com.focusguard.app.util.GuardWakeLock.update(
+                this, com.focusguard.app.util.ScreenState.isInteractive(this)
+            )
+        }
         // 守护态也要有跨进程自愈闹钟（进程被划掉后 AlarmManager 拉起）；
         // 同时确保 LockGuardService 在位——它承载着闹钟续环和保活巡检。
         runCatching { com.focusguard.app.service.LockGuardService.ensureRunning(this) }
@@ -772,8 +782,10 @@ class MonitorService : Service() {
         // 用户真正停止（guardEnabled=false 且没在锁机）→ 停掉保活组件；
         // 若只是投影丢失（guardEnabled 仍为 true）或仍在锁机，保留它们继续自愈
         if (!settings.guardEnabled && !lockState.isLocked) {
+            runCatching { com.focusguard.app.data.GuardStatsStore.onGuardStopped(this) }
             runCatching { com.focusguard.app.util.Heartbeat.touch(this, false) }
             runCatching { com.focusguard.app.util.SilentAudioKeepAlive.setActive(false) }
+            runCatching { com.focusguard.app.util.GuardWakeLock.release() }
             runCatching { com.focusguard.app.service.KeeperService.stop(this) }
             Thread {
                 runCatching { com.focusguard.app.util.GuardShellWatchdog.stop(applicationContext) }

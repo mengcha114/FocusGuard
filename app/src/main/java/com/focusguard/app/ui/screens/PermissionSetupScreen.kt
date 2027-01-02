@@ -118,9 +118,11 @@ fun PermissionSetupScreen(
             PermissionItem(
                 key = "background_keepalive",
                 title = "后台运行与保活（系统设置）",
-                description = "华为/荣耀：手机管家 → 应用启动管理 → 专注卫士 → 先关闭「自动管理」，" +
-                    "再允许自启动、关联启动、后台活动；其他品牌在电池/后台管理里设置。" +
-                    "如系统另有「后台弹出界面」权限也请开启。此项需手动设置，App 无法自动检测。",
+                description = "华为/荣耀：手机管家 → 应用启动管理 → 专注卫士 → 关闭「自动管理」，" +
+                    "允许自启动、关联启动、后台活动；再到电池 → 忽略电池优化设为「不限制」，" +
+                    "并在权限管理里允许「后台弹出界面」「悬浮窗」。其他品牌在电池/后台管理里设置。" +
+                    "另外请保留最近任务卡片（本应用设置里「隐藏最近任务」默认关闭），" +
+                    "在系统最近任务里长按或下拉卡片锁定它，防止一键清理。此项需手动设置，App 无法自动检测。",
                 icon = Icons.Default.BatteryChargingFull,
                 isGranted = false,
                 isRequired = false,

@@ -79,6 +79,7 @@ fun LockHardeningCard() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AntiCrackStatusCard(status = defense, onEnable = { showPreset = true })
+        GuardianCompanionCard()
 
         SwitchRow(
             title = "锁机期间冻结娱乐应用",
@@ -784,5 +785,179 @@ private fun StatusRow(title: String, ok: Boolean, detail: String) {
         Text(title, fontSize = 13.sp, color = AppTheme.colors.onSurface,
             modifier = Modifier.weight(1f))
         Text(detail, fontSize = 11.sp, color = AppTheme.colors.onSurfaceVariant)
+    }
+}
+
+private const val GUARDIAN_PACKAGE = "com.focusguard.app.guardian"
+private const val GUARDIAN_ASSET_NAME = "guardian-release.apk"
+private const val GUARDIAN_DOWNLOAD_URL =
+    "https://github.com/mengcha114/FocusGuard/releases/download/ci-latest/guardian-release.apk"
+
+private fun isGuardianInstalled(context: android.content.Context): Boolean =
+    runCatching { context.packageManager.getPackageInfo(GUARDIAN_PACKAGE, 0); true }
+        .getOrDefault(false)
+
+private fun openGuardianApp(context: android.content.Context) {
+    val intent = context.packageManager.getLaunchIntentForPackage(GUARDIAN_PACKAGE)
+    if (intent != null) {
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure {
+            android.widget.Toast.makeText(context, "无法打开守护端", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    } else {
+        android.widget.Toast.makeText(
+            context, "未找到守护端启动入口，请重新安装", android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+
+private fun downloadGuardianApk(context: android.content.Context) {
+    val uri = android.net.Uri.parse(GUARDIAN_DOWNLOAD_URL)
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    val ok = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+    if (!ok) {
+        runCatching {
+            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                as? android.content.ClipboardManager
+            cm?.setPrimaryClip(
+                android.content.ClipData.newPlainText("守护端下载链接", GUARDIAN_DOWNLOAD_URL)
+            )
+        }
+        android.widget.Toast.makeText(
+            context, "无法打开浏览器，已复制下载链接", android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
+/**
+ * 从内置 assets/guardian-release.apk 离线安装守护端：
+ * 1) 未授予「安装未知应用」→ 跳系统授权页；2) 复制到 cache/guardian/；
+ * 3) FileProvider + ACTION_VIEW 调系统安装器；asset 缺失或调不起安装器时退回 GitHub 直链。
+ */
+private fun installGuardianFromAssets(context: android.content.Context) {
+    // Android 8+ 需要「安装未知应用」授权
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        runCatching {
+            context.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:${context.packageName}")
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure {
+            android.widget.Toast.makeText(
+                context, "请在系统设置里允许本应用安装未知应用后重试", android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+        return
+    }
+
+    val apkFile = java.io.File(context.cacheDir, "guardian/$GUARDIAN_ASSET_NAME")
+    val copied = runCatching {
+        apkFile.parentFile?.mkdirs()
+        context.assets.open(GUARDIAN_ASSET_NAME).use { input ->
+            apkFile.outputStream().use { output -> input.copyTo(output) }
+        }
+        apkFile.length() > 0L
+    }.getOrDefault(false)
+    if (!copied) {
+        // 内置 asset 缺失（例如非标准构建）：退回 GitHub 直链
+        android.widget.Toast.makeText(
+            context, "未找到内置安装包，改为打开下载链接", android.widget.Toast.LENGTH_SHORT
+        ).show()
+        downloadGuardianApk(context)
+        return
+    }
+
+    val launched = runCatching {
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", apkFile
+        )
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+    if (!launched) {
+        android.widget.Toast.makeText(
+            context, "无法调起系统安装器，改为打开下载链接", android.widget.Toast.LENGTH_SHORT
+        ).show()
+        downloadGuardianApk(context)
+    }
+}
+
+/**
+ * 守护端（测试版）入口卡片：未安装时下载 GitHub ci-latest 的 guardian-release.apk，
+ * 已安装时点击打开守护端配置；从系统/浏览器返回后自动刷新安装状态。
+ * 沿用现有卡片边框/圆角/配色与按钮风格。
+ */
+@Composable
+private fun GuardianCompanionCard() {
+    val context = LocalContext.current
+    var installed by remember { mutableStateOf(isGuardianInstalled(context)) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                installed = isGuardianInstalled(context)
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    // 兜底定时刷新（装完/卸载后无需回到本页也能更新）
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2_000L)
+            installed = isGuardianInstalled(context)
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, AppTheme.colors.outline.copy(alpha = 0.6f)),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "守护端（测试版）",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AppTheme.colors.onSurface
+            )
+            Text(
+                if (installed) "已安装：独立守护端 APK" else "未安装：内置离线安装（测试版，普通用户慎用）",
+                fontSize = 13.sp,
+                color = if (installed) AppTheme.colors.primary else AppTheme.colors.onSurfaceVariant
+            )
+            Text(
+                "独立安装的辅助守护应用：通过 Dhizuku 解除主软件被冻结/隐藏，通过 Shizuku 拉起主软件守护服务，" +
+                    "并用签名权限广播唤醒主软件。测试功能，普通用户慎用；安装包已内置在本应用中，可离线安装 " +
+                    "（需允许「安装未知应用」）；无法安装时回退到 GitHub 下载。需要与主软件使用同一签名来源，" +
+                    "并自行授予 Dhizuku/Shizuku 权限。Android 10 上被强行停止的软件无法自动拉起。",
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                color = AppTheme.colors.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    if (installed) openGuardianApp(context) else installGuardianFromAssets(context)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (installed) "配置" else "安装守护端")
+            }
+        }
     }
 }

@@ -26,4 +26,13 @@ class GuardDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onDisabled(context: Context, intent: Intent) {
         Log.d("GuardDeviceAdmin", "设备管理员已停用")
     }
+
+    /** 停用设备管理员前的系统确认文案：直接撤销管理员不会解除卸载保护。 */
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
+        return if (com.focusguard.app.enhance.UninstallGuard.isProtected(context)) {
+            "专注卫士正在守护中。停用设备管理员不会解除卸载保护；如确实要卸载，请打开专注卫士 → 设置最下方「卸载专注卫士」完成确认流程。"
+        } else {
+            "确定要停用专注卫士的设备管理员吗？"
+        }
+    }
 }

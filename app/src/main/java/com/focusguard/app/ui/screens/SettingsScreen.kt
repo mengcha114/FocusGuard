@@ -1482,6 +1482,9 @@ fun SettingsScreen(
             }
         }
 
+        // 设置最下方的低调卸载入口（4 个挽留弹窗 + 5 道题；沿用现有弹窗/配色风格）
+        com.focusguard.app.ui.components.UninstallSection()
+
         // 底部留白：避开悬浮底部导航（之前最后一项被导航栏压住）
         Spacer(Modifier.height(96.dp))
 

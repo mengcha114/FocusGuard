@@ -89,4 +89,18 @@ object AdminEnhancer {
             false
         }
     }
+
+    /** 撤销本应用的普通设备管理员（卸载前必须移除，否则系统安装器会拒绝卸载）。 */
+    fun deactivate(context: Context): Boolean {
+        val manager = dpm(context) ?: return false
+        if (!isActive(context)) return true
+        return try {
+            manager.removeActiveAdmin(component(context))
+            Log.d(TAG, "设备管理员已撤销")
+            true
+        } catch (e: Throwable) {
+            Log.w(TAG, "撤销设备管理员失败：${e.message}")
+            false
+        }
+    }
 }
