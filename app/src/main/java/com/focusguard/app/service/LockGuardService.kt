@@ -773,6 +773,8 @@ class LockGuardService : Service() {
                 // 卸载保护重试（守护中/停止守护后都保持）+ 真实守护统计累加
                 runCatching { com.focusguard.app.enhance.UninstallGuard.onGuardTick(applicationContext, guardOn) }
                 runCatching { com.focusguard.app.data.GuardStatsStore.tick(applicationContext, guardOn) }
+                // 守护中：绑定/唤醒守护端（守护端掉了由系统为绑定重建其进程）
+                if (guardOn) runCatching { com.focusguard.app.GuardianKeeper.ensure(applicationContext) }
             }.start()
             if (keepAliveActive) {
                 com.focusguard.app.service.KeeperService.start(this)

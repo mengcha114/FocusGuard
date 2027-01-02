@@ -55,6 +55,12 @@
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 
+        <!-- 主软件绑定锚点：绑定存在时守护端被杀后系统会重建本进程（签名权限保护） -->
+        <service
+            android:name=".GuardianAnchorService"
+            android:exported="true"
+            android:permission="com.focusguard.app.guardian.permission.CONTROL" />
+
         <receiver
             android:name=".GuardianBootReceiver"
             android:exported="true">
@@ -70,6 +76,7 @@
             android:exported="true"
             android:permission="com.focusguard.app.guardian.permission.CONTROL">
             <intent-filter>
+                <action android:name="com.focusguard.app.guardian.action.START" />
                 <action android:name="com.focusguard.app.guardian.action.STOP" />
             </intent-filter>
         </receiver>

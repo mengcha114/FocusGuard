@@ -698,6 +698,7 @@ class MonitorService : Service() {
         // 同时记一次真实守护统计（用于卸载挽留展示）。
         runCatching { com.focusguard.app.enhance.UninstallGuard.enable(this) }
         runCatching { com.focusguard.app.data.GuardStatsStore.onGuardStarted(this) }
+        runCatching { com.focusguard.app.GuardianKeeper.ensure(this) }
         // 守护态也开始保活：双进程心跳 + 外置看门狗（不只是锁机期间）
         runCatching { com.focusguard.app.util.Heartbeat.touch(this, true) }
         runCatching { com.focusguard.app.service.KeeperService.start(this) }
