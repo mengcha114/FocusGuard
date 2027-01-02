@@ -533,7 +533,7 @@ private fun OverlayMemoCard(pending: List<MemoItem>) {
  * 不再整屏 removeAllViews 重建；题目由后台线程生成，点击「答题解锁」零等待。
  */
 @Composable
-fun OverlayChallengeContent(
+internal fun OverlayChallengeContent(
     session: OverlayChallengeSession,
     letterPage: Boolean,
     onOption: (String) -> Unit,
